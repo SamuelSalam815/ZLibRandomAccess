@@ -16,7 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\LogSimulator.Application\LogSimulator.Application.csproj" />
     <ProjectReference Include="..\ZLibBindings\ZLibBindings.csproj" />
     <ProjectReference Include="..\ZLibWrapper\ZLibWrapper.csproj" />
   </ItemGroup>
