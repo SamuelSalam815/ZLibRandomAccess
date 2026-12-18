@@ -55,6 +55,7 @@ public class RecoveryPointOffsetCsvWriterTest
              3,4,5
 
              """;
+        expectedResult = expectedResult.ReplaceLineEndings(Environment.NewLine);
         using var memoryStream = new MemoryStream();
         using (var sut = new RecoveryPointOffsetCsvWriter(memoryStream, encoding, leaveOpen: true))
         {
