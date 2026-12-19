@@ -25,6 +25,9 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                     this,
                     DeflateLogicAction.Initialize);
             case DeflateLogicState.Decompressing:
+                return new DeflateLogicDecision(
+                    this,
+                    DeflateLogicAction.MakeRoomInOutputBuffer);
             case DeflateLogicState.End:
             default:
                 throw new ArgumentOutOfRangeException(
@@ -65,6 +68,8 @@ public enum DeflateLogicState
 public enum DeflateLogicAction
 {
     Initialize = 1,
+    MakeRoomInInputBuffer = 2,
+    MakeRoomInOutputBuffer = 3,
 
     Throw = -1
 }
@@ -72,8 +77,8 @@ public enum DeflateLogicAction
 /// <summary>
 /// The result of deciding which action to take during compression.
 /// </summary>
-/// <param name="NextStep"></param>
+/// <param name="NewLogic"></param>
 /// <param name="Action"></param>
 public record struct DeflateLogicDecision(
-    DeflateLogic NextStep,
+    DeflateLogic NewLogic,
     DeflateLogicAction Action);

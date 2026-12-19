@@ -27,4 +27,13 @@ public class DeflateLogicTest
 
         action.ShouldThrow<Exception>();
     }
+
+    [TestMethod]
+    public void DecidingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
+    {
+        new DeflateLogic(DeflateLogicState.Decompressing)
+            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView())
+            .Action
+            .ShouldBe(DeflateLogicAction.MakeRoomInOutputBuffer);
+    }
 }
