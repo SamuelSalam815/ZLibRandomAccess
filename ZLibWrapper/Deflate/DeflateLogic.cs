@@ -39,7 +39,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         }
     }
 
-    public DeflateLogicDecision DecideWhenUninitialized(
+    private DeflateLogicDecision DecideWhenUninitialized(
         NonFatalReturnCode? lastReturnCode,
         DeflateStreamView streamView)
     {
