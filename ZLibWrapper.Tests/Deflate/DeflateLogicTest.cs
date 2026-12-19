@@ -1,7 +1,9 @@
-﻿using JetBrains.Annotations;
+﻿using System;
+using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Tests.Deflate;
 
@@ -13,6 +15,16 @@ public class DeflateLogicTest
     [TestMethod]
     public void UninitializedState_DecidesToInitialize()
     {
-        new DeflateLogic().Decide(null, new DeflateState(0, 0)).Action.ShouldBe(DeflateLogicAction.Initialize);
+        new DeflateLogic().Decide(null, new DeflateStreamView(0, 0)).Action.ShouldBe(DeflateLogicAction.Initialize);
+    }
+
+    [TestMethod]
+    public void ProvidingNonNullReturnValueWhenUninitialized_ShouldThrow()
+    {
+        var action = () => (object) new DeflateLogic().Decide(
+            NonFatalReturnCode.Z_OK,
+            new DeflateStreamView());
+
+        action.ShouldThrow<Exception>();
     }
 }

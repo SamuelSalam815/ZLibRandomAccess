@@ -6,11 +6,16 @@ public readonly struct DeflateLogic(DeflateLogicStage stage)
 {
     public DeflateLogicDecision Decide(
         NonFatalReturnCode? lastReturnCode,
-        DeflateState state)
+        DeflateStreamView streamView)
     {
         switch (stage)
         {
             case DeflateLogicStage.Uninitialized:
+                if (lastReturnCode is not null)
+                {
+                    throw new Exception(
+                        "Unexpectedly received previous return value while in uninitialized state!");
+                }
                 return new DeflateLogicDecision(
                     this,
                     DeflateLogicAction.Initialize);
@@ -25,7 +30,12 @@ public readonly struct DeflateLogic(DeflateLogicStage stage)
     }
 }
 
-public record struct DeflateState(
+/// <summary>
+///
+/// </summary>
+/// <param name="AvailableInputSpace"></param>
+/// <param name="AvailableOutputSpace"></param>
+public record struct DeflateStreamView(
     int AvailableInputSpace,
     int AvailableOutputSpace);
 
