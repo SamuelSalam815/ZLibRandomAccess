@@ -45,7 +45,7 @@ public unsafe class ZReturnCodeExtensionsTest
     public void NonFatalErrors_ShouldPassThrough(ZReturnCode returnCode)
     {
         var state = new z_stream_s();
-        returnCode.GuardAgainstFatalErrors(&state).ShouldBe(returnCode);
+        returnCode.GuardAgainstFatalErrors(&state).ShouldBe((NonFatalReturnCode)returnCode);
     }
 
     [TestMethod]
@@ -55,7 +55,7 @@ public unsafe class ZReturnCodeExtensionsTest
     public void ReturnCodes_ShouldPassThrough(ZReturnCode returnCode)
     {
         var state = new z_stream_s();
-        returnCode.GuardAgainstFatalErrors(&state).ShouldBe(returnCode);
+        returnCode.GuardAgainstFatalErrors(&state).ShouldBe((NonFatalReturnCode)returnCode);
     }
 
     [TestCleanup]
