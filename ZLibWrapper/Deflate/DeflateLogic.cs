@@ -25,9 +25,16 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                     this,
                     DeflateLogicAction.Initialize);
             case DeflateLogicState.Decompressing:
+                if (streamView.AvailableOutputSpace == 0)
+                {
+                    return new DeflateLogicDecision(
+                        this,
+                        DeflateLogicAction.MakeRoomInOutputBuffer);
+                }
+
                 return new DeflateLogicDecision(
                     this,
-                    DeflateLogicAction.MakeRoomInOutputBuffer);
+                    DeflateLogicAction.CallDeflate);
             case DeflateLogicState.End:
             default:
                 throw new ArgumentOutOfRangeException(
@@ -68,9 +75,9 @@ public enum DeflateLogicState
 public enum DeflateLogicAction
 {
     Initialize = 1,
-    MakeRoomInInputBuffer = 2,
-    MakeRoomInOutputBuffer = 3,
-
+    CallDeflate = 2,
+    MakeRoomInInputBuffer = 3,
+    MakeRoomInOutputBuffer = 4,
     Throw = -1
 }
 
