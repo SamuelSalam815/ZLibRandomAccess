@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using ZLibBindings;
 using ZLibBindings.Constants;
 using ZLibBindings.State;
