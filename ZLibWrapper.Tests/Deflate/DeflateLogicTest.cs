@@ -36,4 +36,13 @@ public class DeflateLogicTest
             .Action
             .ShouldBe(DeflateLogicAction.MakeRoomInOutputBuffer);
     }
+
+    [TestMethod]
+    public void DecidingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
+    {
+        new DeflateLogic(DeflateLogicState.Decompressing)
+            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(1,1))
+            .Action
+            .ShouldBe(DeflateLogicAction.CallDeflate);
+    }
 }
