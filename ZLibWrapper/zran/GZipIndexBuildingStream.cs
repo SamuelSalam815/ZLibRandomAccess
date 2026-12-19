@@ -20,12 +20,13 @@ public class GZipIndexBuildingStream(
     private int _bytesUntilNextSnapshot = snapshotInterval;
     private readonly int _snapshotInterval = snapshotInterval;
 
-    public List<int> SnapshotsInvoked { get; private set; } =[];
+    public List<StateSnapshot> SnapshotsInvoked { get; private set; } =[];
 
-    private readonly ZLibInflateStreamWithRecoveryPoints _stream = new(
+    private readonly ZLibInflateStream _stream = new(
         stream,
         leaveOpen,
-        ZWindowBits.DefaultWindowSize | ZWindowBits.GZipStream);
+        ZWindowBits.DefaultWindowSize | ZWindowBits.GZipStream,
+        snapshotInterval);
 
     public override void Flush()
     {
@@ -46,7 +47,7 @@ public class GZipIndexBuildingStream(
         _bytesUntilNextSnapshot -= numBytesRead;
         if (_bytesUntilNextSnapshot == 0)
         {
-            SnapshotsInvoked.Add(_totalBytesRead);
+            SnapshotsInvoked.Add(new StateSnapshot(_totalBytesRead, Position, []));
             _bytesUntilNextSnapshot = _snapshotInterval;
         }
         return numBytesRead;

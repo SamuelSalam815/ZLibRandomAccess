@@ -10,19 +10,23 @@ namespace ZLibWrapper;
 
 internal unsafe class ZLibInflateStream : Stream
 {
-    private const int InputBufferSize = 1024;
 
     protected readonly byte* InputBuffer;
     protected readonly z_stream_s* ZLibStream;
     protected readonly Stream CompressedStream;
 
+    private readonly int _inputBufferSize = 1024;
     private readonly bool _leaveOpen;
     private bool _isDisposed;
 
 
-    protected Span<byte> InputBufferSpan => new(InputBuffer, InputBufferSize);
+    protected Span<byte> InputBufferSpan => new(InputBuffer, _inputBufferSize);
 
-    public ZLibInflateStream(Stream compressedStream, bool leaveOpen = false, ZWindowBits windowBits = ZWindowBits.DefaultWindowSize)
+    public ZLibInflateStream(
+        Stream compressedStream,
+        bool leaveOpen = false,
+        ZWindowBits windowBits = ZWindowBits.DefaultWindowSize,
+        int inputBufferSize = 1024)
     {
         CompressedStream = compressedStream;
         _leaveOpen = leaveOpen;
@@ -36,7 +40,8 @@ internal unsafe class ZLibInflateStream : Stream
         ZLibLowLevelBindings
             .inflateInit2(ZLibStream, windowBits)
             .GuardAgainstFatalErrors(ZLibStream);
-        InputBuffer = (byte*)Marshal.AllocHGlobal(InputBufferSize);
+        _inputBufferSize = inputBufferSize;
+        InputBuffer = (byte*)Marshal.AllocHGlobal(_inputBufferSize);
     }
 
     public override void Flush()
