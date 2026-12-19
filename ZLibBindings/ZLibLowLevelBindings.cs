@@ -6,6 +6,10 @@ using unsafe z_streamp = ZLibBindings.State.z_stream_s*;
 
 namespace ZLibBindings;
 
+/// <summary>
+/// This type exposes bindings which call into the zlib library.
+/// Refer to zlib.h for the documentation of each method.
+/// </summary>
 public static unsafe partial class ZLibLowLevelBindings
 {
     public static string GetZlibVersion() =>
