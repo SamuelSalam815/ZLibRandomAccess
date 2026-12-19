@@ -2,34 +2,49 @@
 
 namespace ZLibWrapper.Deflate;
 
-public struct DeflateLogic
+public readonly struct DeflateLogic(DeflateLogicStage stage)
 {
-    public DeflateLogicDecision Decide(DeflateState state)
+    public DeflateLogicDecision Decide(
+        NonFatalReturnCode? lastReturnCode,
+        DeflateState state)
     {
-        return new DeflateLogicDecision(
-            DeflateLogicStatus.Uninitialized,
-            DeflateLogicAction.Initialize);
+        switch (stage)
+        {
+            case DeflateLogicStage.Uninitialized:
+                return new DeflateLogicDecision(
+                    this,
+                    DeflateLogicAction.Initialize);
+            case DeflateLogicStage.Decompressing:
+            case DeflateLogicStage.End:
+            default:
+                throw new ArgumentOutOfRangeException(
+                    nameof(stage),
+                    stage,
+                    null);
+        }
     }
 }
 
 public record struct DeflateState(
-    NonFatalReturnCode? LastReturnCode,
-    int availableInputSpace,
-    int availableOutputSpace);
+    int AvailableInputSpace,
+    int AvailableOutputSpace);
 
-public enum DeflateLogicStatus
+public enum DeflateLogicStage
 {
     Uninitialized = 0,
+
     Decompressing,
+
     End
 }
 
 public enum DeflateLogicAction
 {
     Initialize = 1,
+
     Throw = -1
 }
 
 public record struct DeflateLogicDecision(
-    DeflateLogicStatus NewStatus,
+    DeflateLogic NextStep,
     DeflateLogicAction Action);
