@@ -29,7 +29,16 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void DecidingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
+    public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
+    {
+        new DeflateLogic(DeflateLogicState.Decompressing)
+            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(0,1))
+            .Action
+            .ShouldBe(DeflateLogicAction.MakeRoomInInputBuffer);
+    }
+
+    [TestMethod]
+    public void DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)
             .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView())
@@ -38,7 +47,7 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void DecidingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
+    public void DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)
             .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(1,1))
