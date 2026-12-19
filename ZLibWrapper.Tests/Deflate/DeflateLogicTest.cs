@@ -68,6 +68,6 @@ public class DeflateLogicTest
     public void NeedDictionaryInAnyState_ThrowsException(DeflateLogicState state)
     {
         var action = () => (object) new DeflateLogic(state).Decide(NonFatalReturnCode.Z_NEED_DICT, new DeflateStreamView(1,1));
-        action.ShouldThrow<Exception>();
+        action.ShouldThrow<NotSupportedException>();
     }
 }
