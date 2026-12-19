@@ -55,6 +55,6 @@ public class GZipIndexBuildingStreamTest
     public void NumberOfSnapshotsMade_Is_Expected()
     {
         using var sut = RoundTripAscendingNumbers(0, 256, 32);
-        sut.SnapshotsInvoked.ShouldBe([32, 64, 96, 128, 160, 192, 224, 256]);
+        sut.SnapshotsInvoked.Select(snapshot => snapshot.OffsetInUncompressedStream).ShouldBe([32, 64, 96, 128, 160, 192, 224, 256]);
     }
 }
