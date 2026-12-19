@@ -32,6 +32,13 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                         DeflateLogicAction.MakeRoomInOutputBuffer);
                 }
 
+                if (streamView.AvailableInputSpace == 0)
+                {
+                    return new DeflateLogicDecision(
+                        this,
+                        DeflateLogicAction.MakeRoomInInputBuffer);
+                }
+
                 return new DeflateLogicDecision(
                     this,
                     DeflateLogicAction.CallDeflate);
