@@ -13,6 +13,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         NonFatalReturnCode? lastReturnCode,
         DeflateStreamView streamView)
     {
+        GuardAgainstNeedDictionary(lastReturnCode);
         switch (state)
         {
             case DeflateLogicState.Uninitialized:
@@ -26,6 +27,15 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                     nameof(state),
                     state,
                     null);
+        }
+    }
+
+    private void GuardAgainstNeedDictionary(NonFatalReturnCode? lastReturnCode)
+    {
+        if (lastReturnCode is NonFatalReturnCode.Z_NEED_DICT)
+        {
+            throw new NotSupportedException(
+                "The use of dictionaries for better compression is not supported!");
         }
     }
 

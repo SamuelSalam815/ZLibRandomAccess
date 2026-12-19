@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -53,5 +55,19 @@ public class DeflateLogicTest
             .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(1,1))
             .Action
             .ShouldBe(DeflateLogicAction.CallDeflate);
+    }
+
+    public static IEnumerable<object[]> AllDeflatLogicStates()
+    {
+        return Enum.GetValues<DeflateLogicState>()
+            .Select(v => new object[] { v });
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(AllDeflatLogicStates))]
+    public void NeedDictionaryInAnyState_ThrowsException(DeflateLogicState state)
+    {
+        var action = () => (object) new DeflateLogic(state).Decide(NonFatalReturnCode.Z_NEED_DICT, new DeflateStreamView(1,1));
+        action.ShouldThrow<Exception>();
     }
 }
