@@ -57,14 +57,14 @@ public class DeflateLogicTest
             .ShouldBe(DeflateLogicAction.CallDeflate);
     }
 
-    public static IEnumerable<object[]> AllDeflatLogicStates()
+    public static IEnumerable<object[]> AllDeflateLogicStates()
     {
         return Enum.GetValues<DeflateLogicState>()
             .Select(v => new object[] { v });
     }
 
     [TestMethod]
-    [DynamicData(nameof(AllDeflatLogicStates))]
+    [DynamicData(nameof(AllDeflateLogicStates))]
     public void NeedDictionaryInAnyState_ThrowsException(DeflateLogicState state)
     {
         var action = () => (object) new DeflateLogic(state).Decide(NonFatalReturnCode.Z_NEED_DICT, new DeflateStreamView(1,1));
