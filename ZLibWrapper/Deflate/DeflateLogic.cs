@@ -16,39 +16,62 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         switch (state)
         {
             case DeflateLogicState.Uninitialized:
-                if (lastReturnCode is not null)
-                {
-                    throw new Exception(
-                        "Unexpectedly received previous return value while in uninitialized state!");
-                }
-                return new DeflateLogicDecision(
-                    this,
-                    DeflateLogicAction.Initialize);
+                return DecideWhenUninitialized(lastReturnCode, streamView);
             case DeflateLogicState.Decompressing:
-                if (streamView.AvailableOutputSpace == 0)
-                {
-                    return new DeflateLogicDecision(
-                        this,
-                        DeflateLogicAction.MakeRoomInOutputBuffer);
-                }
-
-                if (streamView.AvailableInputSpace == 0)
-                {
-                    return new DeflateLogicDecision(
-                        this,
-                        DeflateLogicAction.MakeRoomInInputBuffer);
-                }
-
-                return new DeflateLogicDecision(
-                    this,
-                    DeflateLogicAction.CallDeflate);
+                return DecideWhenDecompressing(lastReturnCode, streamView);
             case DeflateLogicState.End:
+                return DecideWhenEndOfStream(lastReturnCode, streamView);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(state),
                     state,
                     null);
         }
+    }
+
+    public DeflateLogicDecision DecideWhenUninitialized(
+        NonFatalReturnCode? lastReturnCode,
+        DeflateStreamView streamView)
+    {
+        if (lastReturnCode is not null)
+        {
+            throw new Exception(
+                "Unexpectedly received previous return value while in uninitialized state!");
+        }
+
+        return new DeflateLogicDecision(
+            this,
+            DeflateLogicAction.Initialize);
+    }
+
+    private DeflateLogicDecision DecideWhenDecompressing(
+        NonFatalReturnCode? lastReturnCode,
+        DeflateStreamView streamView)
+    {
+        if (streamView.AvailableOutputSpace == 0)
+        {
+            return new DeflateLogicDecision(
+                this,
+                DeflateLogicAction.MakeRoomInOutputBuffer);
+        }
+
+        if (streamView.AvailableInputSpace == 0)
+        {
+            return new DeflateLogicDecision(
+                this,
+                DeflateLogicAction.MakeRoomInInputBuffer);
+        }
+
+        return new DeflateLogicDecision(
+            this,
+            DeflateLogicAction.CallDeflate);
+    }
+
+    private DeflateLogicDecision DecideWhenEndOfStream(
+        NonFatalReturnCode? lastReturnCode,
+        DeflateStreamView streamView)
+    {
+        throw new NotImplementedException();
     }
 }
 
@@ -82,9 +105,13 @@ public enum DeflateLogicState
 public enum DeflateLogicAction
 {
     Initialize = 1,
+
     CallDeflate = 2,
+
     MakeRoomInInputBuffer = 3,
+
     MakeRoomInOutputBuffer = 4,
+
     Throw = -1
 }
 
