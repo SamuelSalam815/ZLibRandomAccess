@@ -19,8 +19,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 return DecideWhenUninitialized(lastReturnCode, streamView);
             case DeflateLogicState.Decompressing:
                 return DecideWhenDecompressing(lastReturnCode, streamView);
-            case DeflateLogicState.End:
-                return DecideWhenEndOfStream(lastReturnCode, streamView);
+            case DeflateLogicState.Finishing:
+                return DecideWhenFinishingStream(lastReturnCode, streamView);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(state),
@@ -67,7 +67,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             DeflateLogicAction.CallDeflate);
     }
 
-    private DeflateLogicDecision DecideWhenEndOfStream(
+    private DeflateLogicDecision DecideWhenFinishingStream(
         NonFatalReturnCode? lastReturnCode,
         DeflateStreamView streamView)
     {
@@ -95,7 +95,7 @@ public enum DeflateLogicState
 
     Decompressing,
 
-    End
+    Finishing
 }
 
 /// <summary>
