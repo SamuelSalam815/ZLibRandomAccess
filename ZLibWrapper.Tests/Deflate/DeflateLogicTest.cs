@@ -124,4 +124,16 @@ public class DeflateLogicTest
 
         action.ShouldThrow<ArgumentException>();
     }
+
+    [TestMethod]
+    public void DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
+    {
+        var result = new DeflateLogic(DeflateLogicState.Finishing)
+            .Decide(
+                new DeflateCallResult(),
+                true);
+
+        result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
+        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+    }
 }
