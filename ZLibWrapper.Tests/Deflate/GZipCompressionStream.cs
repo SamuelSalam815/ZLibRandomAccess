@@ -78,9 +78,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     private void WriteFromInputPointer(byte* inputBuffer, int bufferLength)
     {
         var breakLoopGracefully = false;
-        const int maxIterations = 10_000;
         int iterations;
-        for (iterations = 0; iterations < maxIterations && !breakLoopGracefully; iterations++ )
+        for (iterations = 0; iterations < 10_000 && !breakLoopGracefully; iterations++ )
         {
             var result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
             _logic = result.NewLogic;
@@ -93,6 +92,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                         continue;
                     case BookKeepingAction.Throw:
                     case BookKeepingAction.MakeRoomInInputBuffer:
+                        // we're only provided one input buffer, and have
+                        // already read it, so we can only stop.
                         breakLoopGracefully = true;
                         continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
@@ -115,8 +116,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
         if (!breakLoopGracefully)
         {
-            // todo informative error message
-            throw new UnreachableException();
+            throw new UnreachableException($"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
         }
     }
 
