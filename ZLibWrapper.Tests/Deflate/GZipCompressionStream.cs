@@ -92,6 +92,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     case BookKeepingAction.MakeRoomInInputBuffer:
                         continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
+                        WriteToOutputStream();
+                        break;
                     case BookKeepingAction.Complete:
                     default:
                         throw new NotImplementedException();
@@ -111,21 +113,37 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                      BookKeepingAction.MakeRoomInInputBuffer));
     }
 
+    private void WriteToOutputStream()
+    {
+        checked
+        {
+            var numberOfBytesToWrite = OutputBufferSize - _stream->avail_out;
+            _outputStream.Write(new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
+            _stream->next_out = _outputBuffer;
+            _stream->avail_out = OutputBufferSize;
+        }
+    }
+
     private void ExecuteInitialize(byte* inputBuffer, int bufferLength)
     {
-        _stream->zalloc = null;
-        _stream->zfree = null;
-        _stream->opaque = null;
-        var returnCode = ZLibLowLevelBindings.deflateInit2(
-                _stream,
-                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
-                ZDeflateCompressionMethod.Z_DEFLATED,
-                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-            .GuardAgainstFatalErrors(_stream);
+        checked
+        {
+            _stream->zalloc = null;
+            _stream->zfree = null;
+            _stream->opaque = null;
+            var returnCode = ZLibLowLevelBindings.deflateInit2(
+                    _stream,
+                    ZCompressionLevel.Z_DEFAULT_COMPRESSION,
+                    ZDeflateCompressionMethod.Z_DEFLATED,
+                    ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
+                .GuardAgainstFatalErrors(_stream);
 
-        // todo: ensure return code is ok here
-        _stream->next_in = inputBuffer;
-        _stream->avail_in = (uint)bufferLength;
+            // todo: ensure return code is ok here
+            _stream->next_in = inputBuffer;
+            _stream->avail_in = (uint)bufferLength;
+            _stream->next_out = _outputBuffer;
+            _stream->avail_out = (uint)OutputBufferSize;
+        }
     }
 
     public override bool CanRead { get; } = false;
