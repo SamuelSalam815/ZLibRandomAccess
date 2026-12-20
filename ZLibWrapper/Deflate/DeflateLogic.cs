@@ -25,8 +25,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 return new DeflateLogicDecision(
                     this,
                     DeflateAction.Initialize);
-            case DeflateLogicState.Decompressing:
-                return DecideWhenDecompressing(
+            case DeflateLogicState.Compressing:
+                return DecideWhenCompressing(
                     Require(lastDeflateCall),
                     streamView,
                     reachedEndOfInput);
@@ -63,11 +63,17 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         }
     }
 
-    private DeflateLogicDecision DecideWhenDecompressing(
+    private DeflateLogicDecision DecideWhenCompressing(
         DeflateCallResult lastDeflateCall,
         DeflateStreamView streamView,
         bool reachedEndOfInput)
     {
+        if (reachedEndOfInput)
+        {
+            return new DeflateLogicDecision(
+                new DeflateLogic(DeflateLogicState.Finishing),
+                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
+        }
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
@@ -133,7 +139,7 @@ public enum DeflateLogicState
 {
     Uninitialized = 0,
 
-    Decompressing,
+    Compressing,
 
     Finishing
 }
