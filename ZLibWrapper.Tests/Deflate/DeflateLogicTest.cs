@@ -160,4 +160,18 @@ public class DeflateLogicTest
                 true)
             .NewLogic.State.ShouldBe(DeflateLogicState.Finished);
     }
+
+    [TestMethod]
+    public void NotUsingZFinishWhenFinishingStream_ShouldThrow()
+    {
+        Func<object> action = () => new DeflateLogic(DeflateLogicState.Finishing)
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(),
+                false);
+
+        action.ShouldThrow<ArgumentException>();
+    }
 }
