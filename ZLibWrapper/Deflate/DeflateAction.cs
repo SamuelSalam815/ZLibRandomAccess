@@ -3,7 +3,7 @@ using ZLibBindings.Constants;
 
 namespace ZLibWrapper.Deflate;
 
-public readonly struct DeflateAction
+public readonly record struct DeflateAction
 {
     public readonly BookKeepingAction? BookKeepingAction;
 
