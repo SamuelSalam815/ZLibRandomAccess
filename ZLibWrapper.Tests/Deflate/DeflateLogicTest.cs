@@ -105,18 +105,6 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void DecidingWhileFinishingButNotAtEndOfInput_Throws()
-    {
-        Func<object> action = () => new DeflateLogic(DeflateLogicState.Finishing)
-            .Decide(
-                new DeflateCallResult(),
-                new DeflateStreamView(),
-                false);
-
-        action.ShouldThrow<ArgumentException>();
-    }
-
-    [TestMethod]
     public void DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
     {
         var result = new DeflateLogic(DeflateLogicState.Finishing)

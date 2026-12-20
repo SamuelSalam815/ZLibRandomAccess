@@ -31,8 +31,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 reachedEndOfInput),
             DeflateLogicState.Finishing => DecideWhenFinishingStream(
                 Require(lastDeflateCall),
-                streamView,
-                reachedEndOfInput),
+                streamView),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(state),
                 state,
@@ -73,15 +72,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
     private DeflateLogicDecision DecideWhenFinishingStream(
         DeflateCallResult lastDeflateCall,
-        DeflateStreamView streamView,
-        bool reachedEndOfInput)
+        DeflateStreamView streamView)
     {
-        if (!reachedEndOfInput)
-        {
-            throw new ArgumentException(
-                $"Expected end of input to be reached while in state '{state}', but arguments indicate otherwise.");
-        }
-
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
