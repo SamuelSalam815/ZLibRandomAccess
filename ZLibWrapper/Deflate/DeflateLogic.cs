@@ -139,8 +139,8 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
 /// <param name="AvailableInputSpace"></param>
 /// <param name="AvailableOutputSpace"></param>
 public record struct DeflateStreamView(
-    int AvailableInputSpace,
-    int AvailableOutputSpace);
+    uint AvailableInputSpace,
+    uint AvailableOutputSpace);
 
 public readonly record struct DeflateCallResult(
     ZFlushValue FlushValue,

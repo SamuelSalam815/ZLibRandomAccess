@@ -19,9 +19,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private z_stream_s* stream;
 
-    private DeflateStreamView StreamView => new DeflateStreamView(
-        (int)stream->avail_in,
-        (int)stream->avail_out);
+    private DeflateStreamView StreamView => new(
+        stream->avail_in,
+        stream->avail_out);
 
     private readonly Stream _outputStream;
 
