@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -89,6 +90,6 @@ public class DeflateLogicTest
                 0,
                 1,
                 NonFatalReturnCode.Z_NEED_DICT));
-        action.ShouldThrow<NotSupportedException>();
+        action.ShouldThrow<UnreachableException>();
     }
 }
