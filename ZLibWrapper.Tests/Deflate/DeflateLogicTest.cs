@@ -19,7 +19,7 @@ public class DeflateLogicTest
     public void UninitializedState_DecidesToInitialize()
     {
         new DeflateLogic().Decide(null, false)
-            .Action.ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.Initialize));
+            .Action.ShouldBe(DeflateAction.Initialize);
     }
 
     [TestMethod]
@@ -43,7 +43,7 @@ public class DeflateLogicTest
                     NonFatalReturnCode.Z_OK),
                 false)
             .Action
-            .ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer));
+            .ShouldBe(DeflateAction.MakeRoomInInputBuffer);
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public class DeflateLogicTest
                     NonFatalReturnCode.Z_OK),
                 false)
             .Action
-            .ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInOutputBuffer));
+            .ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
     }
 
     [TestMethod]
