@@ -207,11 +207,4 @@ public class DeflateLogicTest
         result.Action.ShouldBe(
             DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
     }
-
-    [TestMethod]
-    public void ExperimentTest()
-    {
-        DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH)
-            .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-    }
 }
