@@ -19,6 +19,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         bool reachedEndOfInput)
     {
         GuardAgainstNeedDictionary(lastDeflateCall);
+        GuardAgainstBufferError(lastDeflateCall);
         switch (state)
         {
             case DeflateLogicState.Uninitialized:
@@ -40,6 +41,15 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                     nameof(state),
                     state,
                     null);
+        }
+    }
+
+    private void GuardAgainstBufferError(DeflateCallResult? lastDeflateCall)
+    {
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_BUF_ERROR)
+        {
+            throw new UnreachableException(
+                "Correct");
         }
     }
 
@@ -74,6 +84,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 new DeflateLogic(DeflateLogicState.Finishing),
                 DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
         }
+
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
