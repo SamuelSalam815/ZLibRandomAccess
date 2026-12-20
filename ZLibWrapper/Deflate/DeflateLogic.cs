@@ -20,57 +20,24 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     {
         GuardAgainstNeedDictionary(lastDeflateCall);
         GuardAgainstBufferError(lastDeflateCall);
-        switch (state)
+        return state switch
         {
-            case DeflateLogicState.Uninitialized:
-                return new DeflateLogicDecision(
-                    this,
-                    DeflateAction.Initialize);
-            case DeflateLogicState.Compressing:
-                return DecideWhenCompressing(
-                    Require(lastDeflateCall),
-                    streamView,
-                    reachedEndOfInput);
-            case DeflateLogicState.Finishing:
-                return DecideWhenFinishingStream(
-                    Require(lastDeflateCall),
-                    streamView,
-                    reachedEndOfInput);
-            default:
-                throw new ArgumentOutOfRangeException(
-                    nameof(state),
-                    state,
-                    null);
-        }
-    }
-
-    private void GuardAgainstBufferError(DeflateCallResult? lastDeflateCall)
-    {
-        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_BUF_ERROR)
-        {
-            throw new UnreachableException(
-                "Correct");
-        }
-    }
-
-    private DeflateCallResult Require(DeflateCallResult? lastDeflateCall)
-    {
-        if (lastDeflateCall is not null)
-        {
-            return lastDeflateCall.Value;
-        }
-
-        throw new ArgumentException(
-            $"The current state ('{state}') requires the results from the last call to deflate, but results were found to be null.");
-    }
-
-    private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
-    {
-        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_NEED_DICT)
-        {
-            throw new UnreachableException(
-                "The NEED_DICT return code was thought to be impossible during deflation!");
-        }
+            DeflateLogicState.Uninitialized => new DeflateLogicDecision(
+                this,
+                DeflateAction.Initialize),
+            DeflateLogicState.Compressing => DecideWhenCompressing(
+                Require(lastDeflateCall),
+                streamView,
+                reachedEndOfInput),
+            DeflateLogicState.Finishing => DecideWhenFinishingStream(
+                Require(lastDeflateCall),
+                streamView,
+                reachedEndOfInput),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(state),
+                state,
+                null)
+        };
     }
 
     private DeflateLogicDecision DecideWhenCompressing(
@@ -124,6 +91,36 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         }
 
         throw new NotImplementedException();
+    }
+
+    private DeflateCallResult Require(DeflateCallResult? lastDeflateCall)
+    {
+        if (lastDeflateCall is not null)
+        {
+            return lastDeflateCall.Value;
+        }
+
+        throw new ArgumentException(
+            $"The current state ('{state}') requires the results from the last call to deflate, but results were found to be null.");
+    }
+
+    private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
+    {
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_NEED_DICT)
+        {
+            throw new UnreachableException(
+                "The NEED_DICT return code was thought to be impossible during deflation!");
+        }
+    }
+
+    private void GuardAgainstBufferError(DeflateCallResult? lastDeflateCall)
+    {
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_BUF_ERROR)
+        {
+            throw new UnreachableException(
+                "It was assumed that correct management of buffers can avoid this return code from being encountered. " +
+                "Either buffer size was not managed properly, or this assumption was wrong.");
+        }
     }
 }
 

@@ -75,7 +75,7 @@ public class DeflateLogicTest
     public void NeedDictionaryInAnyState_ThrowsException(
         DeflateLogicState state)
     {
-        var action = () => (object)new DeflateLogic(state).Decide(
+        Func<object> action = () => new DeflateLogic(state).Decide(
             new DeflateCallResult(
                 ZFlushValue.Z_NO_FLUSH,
                 NonFatalReturnCode.Z_NEED_DICT),
@@ -97,7 +97,7 @@ public class DeflateLogicTest
         DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
             DeflateLogicState state)
     {
-        var action = () => (object)new DeflateLogic(state).Decide(
+        Func<object> action = () => new DeflateLogic(state).Decide(
             null,
             new DeflateStreamView(),
             false);
@@ -107,7 +107,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void DecidingWhileFinishingButNotAtEndOfInput_Throws()
     {
-        var action = () => (object)new DeflateLogic(DeflateLogicState.Finishing)
+        Func<object> action = () => new DeflateLogic(DeflateLogicState.Finishing)
             .Decide(
                 new DeflateCallResult(),
                 new DeflateStreamView(),
