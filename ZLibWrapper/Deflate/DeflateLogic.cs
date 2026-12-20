@@ -21,7 +21,7 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
         return State switch
         {
             DeflateLogicState.Uninitialized => new DeflateLogicDecision(
-                new DeflateLogic(DeflateLogicState.Compressing),
+                TransitionTo(DeflateLogicState.Compressing),
                 DeflateAction.Initialize),
             DeflateLogicState.Compressing => DecideWhenCompressing(
                 lastDeflateCall,
@@ -47,28 +47,28 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
         if (reachedEndOfInput)
         {
             return new DeflateLogicDecision(
-                new DeflateLogic(DeflateLogicState.Finishing),
+                TransitionTo(DeflateLogicState.Finishing),
                 DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
         }
 
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
-                this,
+                KeepCurrentState(),
                 DeflateAction.MakeRoomInOutputBuffer);
         }
 
         if (streamView.AvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
-                this,
+                KeepCurrentState(),
                 DeflateAction.MakeRoomInInputBuffer);
         }
 
         if (lastDeflateCall?.ReturnCode is null or NonFatalReturnCode.Z_OK)
         {
             return new DeflateLogicDecision(
-                this,
+                KeepCurrentState(),
                 DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
         }
 
@@ -89,27 +89,22 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
-                this,
+                KeepCurrentState(),
                 DeflateAction.MakeRoomInOutputBuffer
             );
         }
 
-        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_STREAM_END)
+        return lastDeflateCall?.ReturnCode switch
         {
-            return new DeflateLogicDecision(
-                new DeflateLogic(DeflateLogicState.Finished),
-                DeflateAction.BookKeep(BookKeepingAction.Complete));
-        }
-
-        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_OK)
-        {
-            return new DeflateLogicDecision(
-                this,
-                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-        }
-
-        throw new UnreachableException(
-            "Expected all state-parameter combinations to be exhaustively handled by this point.");
+            NonFatalReturnCode.Z_OK => new DeflateLogicDecision(
+                KeepCurrentState(),
+                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH)),
+            NonFatalReturnCode.Z_STREAM_END => new DeflateLogicDecision(
+                TransitionTo(DeflateLogicState.Finished),
+                DeflateAction.BookKeep(BookKeepingAction.Complete)),
+            _ => throw new UnreachableException(
+                "Expected all state-parameter combinations to be exhaustively handled by this point.")
+        };
     }
 
     private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
@@ -129,6 +124,16 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
                 "It was assumed that correct management of buffers can avoid this return code from being encountered. " +
                 "Either buffer size was not managed properly, or this assumption was wrong.");
         }
+    }
+
+    private static DeflateLogic TransitionTo(DeflateLogicState state)
+    {
+        return new DeflateLogic(state);
+    }
+
+    private DeflateLogic KeepCurrentState()
+    {
+        return this;
     }
 }
 
