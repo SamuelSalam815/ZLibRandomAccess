@@ -32,26 +32,16 @@ public class DeflateActionTest
         actual.ShouldBe(expected);
     }
 
-    [TestMethod]
-    public void PerformBookKeepingThrows_WhenActionIsCallDeflate()
-    {
-        var action = () =>
-            (object)DeflateAction.PerformBookKeeping(
-                DeflateActionKind.CallDeflate);
-        action.ShouldThrow<Exception>();
-    }
-
     public static IEnumerable<object[]> DeflateActionsExceptCallDeflate()
     {
         return Enum
-            .GetValues<DeflateActionKind>()
-            .Except([DeflateActionKind.CallDeflate])
+            .GetValues<BookKeepingAction>()
             .Select(x => new object[] { x });
     }
 
     [TestMethod]
     [DynamicData(nameof(DeflateActionsExceptCallDeflate))]
-    public void PerformBookKeepingSucceed_WhenActionIsNotCallDeflate(DeflateActionKind kind)
+    public void PerformBookKeepingSucceed_WhenActionIsNotCallDeflate(BookKeepingAction kind)
     {
         var action = () => (object)DeflateAction.PerformBookKeeping(kind);
         action.ShouldNotThrow();

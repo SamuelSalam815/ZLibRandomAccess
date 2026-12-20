@@ -63,7 +63,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateActionKind.Initialize);
+                DeflateAction.PerformBookKeeping(BookKeepingAction.Initialize));
         }
 
         throw new Exception(
@@ -78,19 +78,19 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateActionKind.MakeRoomInOutputBuffer);
+                DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInOutputBuffer));
         }
 
         if (lastDeflateCall.UpdatedAvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateActionKind.MakeRoomInInputBuffer);
+                DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer));
         }
 
         return new DeflateLogicDecision(
             this,
-            DeflateActionKind.CallDeflate);
+            DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
@@ -135,7 +135,7 @@ public enum DeflateLogicState
 /// The result of deciding which action to take during compression.
 /// </summary>
 /// <param name="NewLogic"></param>
-/// <param name="ActionKind"></param>
+/// <param name="Action"></param>
 public record struct DeflateLogicDecision(
     DeflateLogic NewLogic,
-    DeflateActionKind ActionKind);
+    DeflateAction Action);
