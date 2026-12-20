@@ -5,23 +5,27 @@ namespace ZLibWrapper.Deflate;
 
 public readonly struct DeflateAction
 {
-    public readonly BookKeepingAction? BookKeeping;
+    public readonly BookKeepingAction? BookKeepingAction;
 
     public readonly ZFlushValue? FlushValue;
+
+    public static DeflateAction Initialize => BookKeep(Deflate.BookKeepingAction.Initialize);
+    public static DeflateAction MakeRoomInInputBuffer => BookKeep(Deflate.BookKeepingAction.MakeRoomInInputBuffer);
+    public static DeflateAction MakeRoomInOutputBuffer => BookKeep(Deflate.BookKeepingAction.MakeRoomInOutputBuffer);
 
     public static DeflateAction CallDeflate(ZFlushValue flushValue)
     {
         return new DeflateAction(null, flushValue);
     }
 
-    public static DeflateAction PerformBookKeeping(BookKeepingAction action)
+    public static DeflateAction BookKeep(BookKeepingAction action)
     {
         return new DeflateAction(action, null);
     }
 
-    private DeflateAction(BookKeepingAction? bookKeeping, ZFlushValue? flushValue)
+    private DeflateAction(BookKeepingAction? bookKeepingAction, ZFlushValue? flushValue)
     {
-        BookKeeping = bookKeeping;
+        BookKeepingAction = bookKeepingAction;
         FlushValue = flushValue;
     }
 
@@ -34,7 +38,7 @@ public readonly struct DeflateAction
     public bool TryGetBookKeeping(
         [NotNullWhen(true)] out BookKeepingAction? action)
     {
-        action = BookKeeping;
+        action = BookKeepingAction;
         return action != null;
     }
 }

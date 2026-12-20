@@ -63,7 +63,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateAction.PerformBookKeeping(BookKeepingAction.Initialize));
+                DeflateAction.Initialize);
         }
 
         throw new Exception(
@@ -78,14 +78,14 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInOutputBuffer));
+                DeflateAction.MakeRoomInOutputBuffer);
         }
 
         if (lastDeflateCall.UpdatedAvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer));
+                DeflateAction.MakeRoomInInputBuffer);
         }
 
         return new DeflateLogicDecision(

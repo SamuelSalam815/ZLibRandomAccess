@@ -45,7 +45,7 @@ public class DeflateActionTest
     [DynamicData(nameof(DeflateActionsExceptCallDeflate))]
     public void PerformBookKeepingSucceed_WhenActionIsNotCallDeflate(BookKeepingAction kind)
     {
-        var action = () => (object)DeflateAction.PerformBookKeeping(kind);
+        var action = () => (object)DeflateAction.BookKeep(kind);
         action.ShouldNotThrow();
     }
 
@@ -53,7 +53,7 @@ public class DeflateActionTest
     public void TryGetBookKeepingSucceeds_WhenActionIsBookKeepingAction()
     {
         DeflateAction
-            .PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer)
+            .BookKeep(BookKeepingAction.MakeRoomInInputBuffer)
             .TryGetBookKeeping(out var action)
             .ShouldBeTrue();
         action.ShouldBe(BookKeepingAction.MakeRoomInInputBuffer);
