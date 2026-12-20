@@ -185,11 +185,72 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         if (_stream != null)
         {
+            FinishStream();
             Marshal.FreeHGlobal((nint)_stream);
             Marshal.FreeHGlobal((nint)_outputBuffer);
             _stream = null;
         }
 
         base.Dispose(isDisposing);
+    }
+
+    private void FinishStream()
+    {
+        var breakLoopGracefully = false;
+        int iterations;
+        for (iterations = 0;
+             iterations < 10_000 && !breakLoopGracefully;
+             iterations++)
+        {
+            var result = _logic.Decide(
+                _lastDeflateCallResult,
+                StreamView,
+                true);
+            _logic = result.NewLogic;
+
+            if (result.Action.TryGetBookKeeping(out var bookKeeping))
+            {
+                switch (bookKeeping)
+                {
+                    case BookKeepingAction.Initialize:
+                        ExecuteInitialize(null, 0);
+                        continue;
+                    case BookKeepingAction.MakeRoomInInputBuffer:
+                        // todo error message, this should be impossible
+                        throw new Exception();
+                    case BookKeepingAction.MakeRoomInOutputBuffer:
+                        Flush();
+                        break;
+                    case BookKeepingAction.Complete:
+                        Flush();
+                        breakLoopGracefully = true;
+                        continue;
+                    default:
+                        throw new Exception(
+                            $"Encountered unhandled book keeping action '{bookKeeping}'.");
+                }
+            }
+            else if (result.Action.TryGetDeflate(out var flushValue))
+            {
+                var returnCode = ZLibLowLevelBindings.deflate(
+                        _stream,
+                        flushValue.Value)
+                    .GuardAgainstFatalErrors(_stream);
+                _lastDeflateCallResult = new DeflateCallResult(
+                    flushValue.Value,
+                    returnCode);
+            }
+            else
+            {
+                throw new UnreachableException(
+                    "This should never be reached when all types of actions are handled exhaustively.");
+            }
+        }
+
+        if (!breakLoopGracefully)
+        {
+            throw new UnreachableException(
+                $"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
+        }
     }
 }
