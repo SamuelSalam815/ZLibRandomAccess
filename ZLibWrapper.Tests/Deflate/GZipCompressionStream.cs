@@ -1,7 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.IO.Compression;
-using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
@@ -13,22 +11,29 @@ namespace ZLibWrapper.Tests.Deflate;
 
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
-    private DeflateLogic _logic =  new DeflateLogic();
+    private DeflateLogic _logic;
 
     private DeflateCallResult? _lastDeflateCallResult = null;
 
-    private z_stream_s* stream;
+    private z_stream_s* _stream;
+
+    private const int OutputBufferSize = 1024;
+    private readonly byte* _outputBuffer;
+
+    private Span<byte> OutputBuffer =>
+        new Span<byte>(_outputBuffer, OutputBufferSize);
 
     private DeflateStreamView StreamView => new(
-        stream->avail_in,
-        stream->avail_out);
+        _stream->avail_in,
+        _stream->avail_out);
 
     private readonly Stream _outputStream;
 
     public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) : base(leaveOpen)
     {
         _outputStream = outputStream;
-        stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
+        _stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
+        _outputBuffer =  (byte*)Marshal.AllocHGlobal(OutputBufferSize);
     }
 
     public override void Flush()
@@ -58,15 +63,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (result.Action.TryGetBookKeeping(out var bookKeeping) &&
             bookKeeping == BookKeepingAction.Initialize)
         {
-            stream->zalloc = null;
-            stream->zfree = null;
-            stream->opaque = null;
+            _stream->zalloc = null;
+            _stream->zfree = null;
+            _stream->opaque = null;
             ZLibLowLevelBindings.deflateInit2(
-                stream,
+                _stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
                 ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-                .GuardAgainstFatalErrors(stream);
+                .GuardAgainstFatalErrors(_stream);
         }
 
         throw new NotImplementedException();
@@ -87,10 +92,11 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     protected override void Dispose(bool isDisposing)
     {
-        if (stream != null)
+        if (_stream != null)
         {
-            Marshal.FreeHGlobal((nint)stream);
-            stream = null;
+            Marshal.FreeHGlobal((nint)_stream);
+            Marshal.FreeHGlobal((nint)_outputBuffer);
+            _stream = null;
         }
         base.Dispose(isDisposing);
     }
