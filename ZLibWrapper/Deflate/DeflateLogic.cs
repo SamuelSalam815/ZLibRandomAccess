@@ -1,4 +1,5 @@
-﻿using ZLibBindings.Constants;
+﻿using System.Diagnostics;
+using ZLibBindings.Constants;
 using ZLibBindings.State;
 using ZLibWrapper.Extensions;
 
@@ -33,8 +34,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     {
         if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_NEED_DICT)
         {
-            throw new NotSupportedException(
-                "The use of dictionaries for better compression is not supported!");
+            throw new UnreachableException(
+                "The NEED_DICT return code was thought to be impossible during deflation!");
         }
     }
 
