@@ -15,6 +15,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
     public DeflateLogicDecision Decide(
         DeflateCallResult? lastDeflateCall,
+        DeflateStreamView streamView,
         bool reachedEndOfInput)
     {
         GuardAgainstNeedDictionary(lastDeflateCall);
@@ -25,10 +26,12 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             case DeflateLogicState.Decompressing:
                 return DecideWhenDecompressing(
                     Require(lastDeflateCall),
+                    streamView,
                     reachedEndOfInput);
             case DeflateLogicState.Finishing:
                 return DecideWhenFinishingStream(
                     Require(lastDeflateCall),
+                    streamView,
                     reachedEndOfInput);
             default:
                 throw new ArgumentOutOfRangeException(
@@ -74,16 +77,17 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
     private DeflateLogicDecision DecideWhenDecompressing(
         DeflateCallResult lastDeflateCall,
+        DeflateStreamView streamView,
         bool reachedEndOfInput)
     {
-        if (lastDeflateCall.UpdatedAvailableOutputSpace == 0)
+        if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
                 DeflateAction.MakeRoomInOutputBuffer);
         }
 
-        if (lastDeflateCall.UpdatedAvailableInputSpace == 0)
+        if (streamView.AvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
@@ -97,6 +101,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
     private DeflateLogicDecision DecideWhenFinishingStream(
         DeflateCallResult lastDeflateCall,
+        DeflateStreamView streamView,
         bool reachedEndOfInput)
     {
         if (!reachedEndOfInput)
@@ -105,7 +110,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 $"Expected end of input to be reached while in state '{state}', but arguments indicate otherwise.");
         }
 
-        if (lastDeflateCall.UpdatedAvailableOutputSpace == 0)
+        if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
@@ -129,8 +134,6 @@ public record struct DeflateStreamView(
 
 public readonly record struct DeflateCallResult(
     ZFlushValue FlushValue,
-    int UpdatedAvailableInputSpace,
-    int UpdatedAvailableOutputSpace,
     NonFatalReturnCode ReturnCode
 );
 
