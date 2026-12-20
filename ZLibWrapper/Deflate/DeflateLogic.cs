@@ -11,7 +11,9 @@ namespace ZLibWrapper.Deflate;
 /// <param name="state"></param>
 public readonly struct DeflateLogic(DeflateLogicState state)
 {
-    public DeflateLogicDecision Decide(DeflateCallResult? lastDeflateCall)
+    public DeflateLogicDecision Decide(
+        DeflateCallResult? lastDeflateCall,
+        bool reachedEndOfInput)
     {
         GuardAgainstNeedDictionary(lastDeflateCall);
         switch (state)
@@ -19,9 +21,13 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             case DeflateLogicState.Uninitialized:
                 return DecideWhenUninitialized(lastDeflateCall);
             case DeflateLogicState.Decompressing:
-                return DecideWhenDecompressing(Require(lastDeflateCall));
+                return DecideWhenDecompressing(
+                    Require(lastDeflateCall),
+                    reachedEndOfInput);
             case DeflateLogicState.Finishing:
-                return DecideWhenFinishingStream(Require(lastDeflateCall));
+                return DecideWhenFinishingStream(
+                    Require(lastDeflateCall),
+                    reachedEndOfInput);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(state),
@@ -62,11 +68,11 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
         throw new Exception(
             "Unexpectedly received previous return value while in uninitialized state!");
-
     }
 
     private DeflateLogicDecision DecideWhenDecompressing(
-        DeflateCallResult lastDeflateCall)
+        DeflateCallResult lastDeflateCall,
+        bool reachedEndOfInput)
     {
         if (lastDeflateCall.UpdatedAvailableOutputSpace == 0)
         {
@@ -88,7 +94,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
-        DeflateCallResult lastDeflateCall)
+        DeflateCallResult lastDeflateCall,
+        bool reachedEndOfInput)
     {
         throw new NotImplementedException();
     }
