@@ -63,7 +63,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateLogicAction.Initialize);
+                DeflateActionKind.Initialize);
         }
 
         throw new Exception(
@@ -78,19 +78,19 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateLogicAction.MakeRoomInOutputBuffer);
+                DeflateActionKind.MakeRoomInOutputBuffer);
         }
 
         if (lastDeflateCall.UpdatedAvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
-                DeflateLogicAction.MakeRoomInInputBuffer);
+                DeflateActionKind.MakeRoomInInputBuffer);
         }
 
         return new DeflateLogicDecision(
             this,
-            DeflateLogicAction.CallDeflate);
+            DeflateActionKind.CallDeflate);
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
@@ -132,27 +132,10 @@ public enum DeflateLogicState
 }
 
 /// <summary>
-/// An instruction from <see cref="DeflateLogic"/> for execution by code that
-/// actually performs mutation
-/// </summary>
-public enum DeflateLogicAction
-{
-    Initialize = 1,
-
-    CallDeflate = 2,
-
-    MakeRoomInInputBuffer = 3,
-
-    MakeRoomInOutputBuffer = 4,
-
-    Throw = -1
-}
-
-/// <summary>
 /// The result of deciding which action to take during compression.
 /// </summary>
 /// <param name="NewLogic"></param>
-/// <param name="Action"></param>
+/// <param name="ActionKind"></param>
 public record struct DeflateLogicDecision(
     DeflateLogic NewLogic,
-    DeflateLogicAction Action);
+    DeflateActionKind ActionKind);
