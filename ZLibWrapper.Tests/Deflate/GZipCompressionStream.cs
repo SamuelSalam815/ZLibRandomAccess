@@ -1,9 +1,33 @@
 ﻿using System.IO;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using ZLibBindings;
+using ZLibBindings.Constants;
+using ZLibBindings.State;
+using ZLibWrapper.Deflate;
 
 namespace ZLibWrapper.Tests.Deflate;
 
-public class GZipCompressionStream(Stream outputStream, bool leaveOpen = false) : StreamWithLeaveOpenFlag(leaveOpen)
+public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
+    private DeflateLogic _logic =  new DeflateLogic();
+
+    private DeflateCallResult? _lastDeflateCallResult = null;
+
+    private z_stream_s* stream;
+
+    private DeflateStreamView StreamView => new DeflateStreamView(
+        (int)stream->avail_in,
+        (int)stream->avail_out);
+
+    private readonly Stream _outputStream;
+
+    public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) : base(leaveOpen)
+    {
+        _outputStream = outputStream;
+        stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
+    }
+
     public override void Flush()
     {
         throw new System.NotImplementedException();
@@ -26,7 +50,17 @@ public class GZipCompressionStream(Stream outputStream, bool leaveOpen = false) 
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        throw new System.NotImplementedException();
+        var result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
+        _logic = result.NewLogic;
+        if (result.Action.TryGetBookKeeping(out var bookKeeping) &&
+            bookKeeping == BookKeepingAction.Initialize)
+        {
+            ZLibLowLevelBindings.deflateInit2(
+                stream,
+                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
+                ZDeflateCompressionMethod.Z_DEFLATED,
+                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream);
+        }
     }
 
     public override bool CanRead { get; }
@@ -34,8 +68,9 @@ public class GZipCompressionStream(Stream outputStream, bool leaveOpen = false) 
     public override bool CanWrite { get; }
     public override long Length { get; }
     public override long Position { get; set; }
+
     protected override void OnDisposeAndNotLeavingOpen()
     {
-        outputStream.Dispose();
+        _outputStream.Dispose();
     }
 }
