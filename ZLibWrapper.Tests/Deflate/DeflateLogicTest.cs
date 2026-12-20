@@ -159,4 +159,17 @@ public class DeflateLogicTest
 
         action.ShouldThrow<UnreachableException>();
     }
+
+    [TestMethod]
+    public void StreamEndReturnCode_ShouldTransitionToFinishedState()
+    {
+        new DeflateLogic(DeflateLogicState.Finishing)
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_FINISH,
+                    NonFatalReturnCode.Z_STREAM_END),
+                new DeflateStreamView(0, 12),
+                true)
+            .NewLogic.State.ShouldBe(DeflateLogicState.Finished);
+    }
 }
