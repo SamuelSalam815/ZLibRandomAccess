@@ -21,7 +21,7 @@ public readonly record struct DeflateLogic(DeflateLogicState State)
         return State switch
         {
             DeflateLogicState.Uninitialized => new DeflateLogicDecision(
-                this,
+                new DeflateLogic(DeflateLogicState.Compressing),
                 DeflateAction.Initialize),
             DeflateLogicState.Compressing => DecideWhenCompressing(
                 lastDeflateCall,
