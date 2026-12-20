@@ -9,8 +9,20 @@ public readonly struct DeflateAction
 
     public readonly ZFlushValue? FlushValue;
 
-    public bool TryGetDeflate([NotNullWhen(true)] ZFlushValue? flushValue = null)
+    public static DeflateAction CallDeflate(ZFlushValue flushValue)
     {
-        return false;
+        return new(DeflateActionKind.CallDeflate, flushValue);
+    }
+
+    private DeflateAction(DeflateActionKind kind, ZFlushValue? flushValue)
+    {
+        Kind = kind;
+        FlushValue = flushValue;
+    }
+
+    public bool TryGetDeflate([NotNullWhen(true)] out ZFlushValue? flushValue)
+    {
+        flushValue = FlushValue;
+        return Kind == DeflateActionKind.CallDeflate;
     }
 }
