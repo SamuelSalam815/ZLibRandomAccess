@@ -81,9 +81,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                         throw new NotImplementedException();
                 }
             }
-            else
+
+            if( result.Action.TryGetDeflate(out var flushValue))
             {
-                throw new NotImplementedException();
+                var returnCode = ZLibLowLevelBindings.deflate(
+                    _stream,
+                    flushValue.Value).GuardAgainstFatalErrors(_stream);
+                _lastDeflateCallResult = new DeflateCallResult(flushValue.Value, returnCode);
             }
 
         } while (result.Action !=
