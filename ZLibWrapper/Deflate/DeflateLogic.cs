@@ -97,6 +97,11 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         DeflateCallResult lastDeflateCall,
         bool reachedEndOfInput)
     {
+        if (!reachedEndOfInput)
+        {
+            throw new ArgumentException(
+                $"Expected end of input to be reached while in state '{state}', but arguments indicate otherwise.");
+        }
         throw new NotImplementedException();
     }
 }
