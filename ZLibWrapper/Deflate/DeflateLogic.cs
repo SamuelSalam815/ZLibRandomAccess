@@ -26,11 +26,11 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 this,
                 DeflateAction.Initialize),
             DeflateLogicState.Compressing => DecideWhenCompressing(
-                Require(lastDeflateCall),
+                lastDeflateCall,
                 streamView,
                 reachedEndOfInput),
             DeflateLogicState.Finishing => DecideWhenFinishingStream(
-                Require(lastDeflateCall),
+                lastDeflateCall,
                 streamView),
             DeflateLogicState.Finished => throw new InvalidOperationException(
                 "Calling decide when the stream has finished is an invalid operation!"),
@@ -42,7 +42,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenCompressing(
-        DeflateCallResult lastDeflateCall,
+        DeflateCallResult? lastDeflateCall,
         DeflateStreamView streamView,
         bool reachedEndOfInput)
     {
@@ -73,13 +73,13 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
-        DeflateCallResult lastDeflateCall,
+        DeflateCallResult? lastDeflateCall,
         DeflateStreamView streamView)
     {
-        if (lastDeflateCall.FlushValue is not ZFlushValue.Z_FINISH)
+        if (lastDeflateCall?.FlushValue is not (null or ZFlushValue.Z_FINISH))
         {
             throw new ArgumentException(
-                $"Expected flush value to be {ZFlushValue.Z_FINISH} until the stream is finished, but found flush value '{lastDeflateCall.FlushValue}' instead.'");
+                $"Expected flush value to be {ZFlushValue.Z_FINISH} until the stream is finished, but found flush value '{lastDeflateCall?.FlushValue}' instead.'");
         }
 
         if (streamView.AvailableOutputSpace == 0)
@@ -90,7 +90,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             );
         }
 
-        if (lastDeflateCall.ReturnCode is NonFatalReturnCode.Z_STREAM_END)
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_STREAM_END)
         {
             return new DeflateLogicDecision(
                 new DeflateLogic(DeflateLogicState.Finished),
@@ -98,17 +98,6 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         }
 
         throw new ArgumentException();
-    }
-
-    private DeflateCallResult Require(DeflateCallResult? lastDeflateCall)
-    {
-        if (lastDeflateCall is not null)
-        {
-            return lastDeflateCall.Value;
-        }
-
-        throw new ArgumentException(
-            $"The current state ('{state}') requires the results from the last call to deflate, but results were found to be null.");
     }
 
     private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
