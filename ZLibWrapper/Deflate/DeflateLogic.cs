@@ -67,9 +67,15 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 DeflateAction.MakeRoomInInputBuffer);
         }
 
-        return new DeflateLogicDecision(
-            this,
-            DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+        if (lastDeflateCall?.ReturnCode is null or NonFatalReturnCode.Z_OK)
+        {
+            return new DeflateLogicDecision(
+                this,
+                DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+        }
+
+        throw new UnreachableException(
+            "Expected all state-parameter combinations to be exhaustively handled by this point.");
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(

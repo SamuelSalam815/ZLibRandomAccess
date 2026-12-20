@@ -188,4 +188,17 @@ public class DeflateLogicTest
         result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
         result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
     }
+
+    [TestMethod]
+    public void WhenDecidingInCompressingStateWithoutPreviousDeflateReturnValue_ThenDecisionIsToCallDeflate()
+    {
+        var result = new DeflateLogic(DeflateLogicState.Compressing)
+            .Decide(
+                null,
+                new DeflateStreamView(10, 12),
+                false);
+
+        result.NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
+        result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+    }
 }
