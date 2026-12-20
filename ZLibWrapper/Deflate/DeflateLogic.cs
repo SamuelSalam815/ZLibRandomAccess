@@ -53,15 +53,16 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     private DeflateLogicDecision DecideWhenUninitialized(
         DeflateCallResult? lastDeflateCall)
     {
-        if (lastDeflateCall is not null)
+        if (lastDeflateCall is null)
         {
-            throw new Exception(
-                "Unexpectedly received previous return value while in uninitialized state!");
+            return new DeflateLogicDecision(
+                this,
+                DeflateLogicAction.Initialize);
         }
 
-        return new DeflateLogicDecision(
-            this,
-            DeflateLogicAction.Initialize);
+        throw new Exception(
+            "Unexpectedly received previous return value while in uninitialized state!");
+
     }
 
     private DeflateLogicDecision DecideWhenDecompressing(
