@@ -173,4 +173,19 @@ public class DeflateLogicTest
 
         action.ShouldThrow<InvalidOperationException>();
     }
+
+    [TestMethod]
+    public void DecidingWhenStreamIsFinishing_ContinuesWhileReturnCodeIsOk()
+    {
+        var result = new DeflateLogic(DeflateLogicState.Finishing)
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_FINISH,
+                    NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(0, 12),
+                true);
+
+        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+        result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
+    }
 }

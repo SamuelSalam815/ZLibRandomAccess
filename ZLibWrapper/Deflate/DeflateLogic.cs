@@ -97,7 +97,15 @@ public readonly struct DeflateLogic(DeflateLogicState state)
                 DeflateAction.BookKeep(BookKeepingAction.Complete));
         }
 
-        throw new ArgumentException();
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_OK)
+        {
+            return new DeflateLogicDecision(
+                this,
+                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
+        }
+
+        throw new UnreachableException(
+            "Expected all state-parameter combinations to be exhaustively handled by this point.");
     }
 
     private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
