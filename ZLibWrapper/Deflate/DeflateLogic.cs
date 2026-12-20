@@ -74,6 +74,12 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         DeflateCallResult lastDeflateCall,
         DeflateStreamView streamView)
     {
+        if (lastDeflateCall.FlushValue is not ZFlushValue.Z_FINISH)
+        {
+            throw new ArgumentException(
+                $"Expected flush value to be {ZFlushValue.Z_FINISH} until the stream is finished, but found flush value '{lastDeflateCall.FlushValue}' instead.'");
+        }
+
         if (streamView.AvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
