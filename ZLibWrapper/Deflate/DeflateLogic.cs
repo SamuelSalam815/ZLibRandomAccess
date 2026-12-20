@@ -32,6 +32,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             DeflateLogicState.Finishing => DecideWhenFinishingStream(
                 Require(lastDeflateCall),
                 streamView),
+            DeflateLogicState.Finished => throw new InvalidOperationException(
+                "Calling decide when the stream has finished is an invalid operation!"),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(state),
                 state,
@@ -90,7 +92,9 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 
         if (lastDeflateCall.ReturnCode is NonFatalReturnCode.Z_STREAM_END)
         {
-            return new DeflateLogicDecision(new DeflateLogic(DeflateLogicState.Finished), DeflateAction.BookKeep(BookKeepingAction.Complete));
+            return new DeflateLogicDecision(
+                new DeflateLogic(DeflateLogicState.Finished),
+                DeflateAction.BookKeep(BookKeepingAction.Complete));
         }
 
         throw new ArgumentException();
