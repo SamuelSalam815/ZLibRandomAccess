@@ -4,6 +4,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
+using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
 
@@ -13,19 +14,18 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(DeflateLogic))]
 public class DeflateLogicTest
 {
-
     [TestMethod]
     public void UninitializedState_DecidesToInitialize()
     {
-        new DeflateLogic().Decide(null, new DeflateStreamView(0, 0)).Action.ShouldBe(DeflateLogicAction.Initialize);
+        new DeflateLogic().Decide(null)
+            .Action.ShouldBe(DeflateLogicAction.Initialize);
     }
 
     [TestMethod]
     public void ProvidingNonNullReturnValueWhenUninitialized_ShouldThrow()
     {
-        var action = () => (object) new DeflateLogic().Decide(
-            NonFatalReturnCode.Z_OK,
-            new DeflateStreamView());
+        var action = () =>
+            (object)new DeflateLogic().Decide(new DeflateCallResult());
 
         action.ShouldThrow<Exception>();
     }
@@ -34,7 +34,12 @@ public class DeflateLogicTest
     public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)
-            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(0,1))
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    0,
+                    1,
+                    NonFatalReturnCode.Z_OK))
             .Action
             .ShouldBe(DeflateLogicAction.MakeRoomInInputBuffer);
     }
@@ -43,7 +48,12 @@ public class DeflateLogicTest
     public void DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)
-            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView())
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    0,
+                    0,
+                    NonFatalReturnCode.Z_OK))
             .Action
             .ShouldBe(DeflateLogicAction.MakeRoomInOutputBuffer);
     }
@@ -52,7 +62,12 @@ public class DeflateLogicTest
     public void DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)
-            .Decide(NonFatalReturnCode.Z_OK, new DeflateStreamView(1,1))
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    1,
+                    1,
+                    NonFatalReturnCode.Z_OK))
             .Action
             .ShouldBe(DeflateLogicAction.CallDeflate);
     }
@@ -65,9 +80,15 @@ public class DeflateLogicTest
 
     [TestMethod]
     [DynamicData(nameof(AllDeflateLogicStates))]
-    public void NeedDictionaryInAnyState_ThrowsException(DeflateLogicState state)
+    public void NeedDictionaryInAnyState_ThrowsException(
+        DeflateLogicState state)
     {
-        var action = () => (object) new DeflateLogic(state).Decide(NonFatalReturnCode.Z_NEED_DICT, new DeflateStreamView(1,1));
+        var action = () => (object)new DeflateLogic(state).Decide(
+            new DeflateCallResult(
+                ZFlushValue.Z_NO_FLUSH,
+                0,
+                1,
+                NonFatalReturnCode.Z_NEED_DICT));
         action.ShouldThrow<NotSupportedException>();
     }
 }

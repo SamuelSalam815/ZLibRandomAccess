@@ -1,4 +1,5 @@
-﻿using ZLibBindings.State;
+﻿using ZLibBindings.Constants;
+using ZLibBindings.State;
 using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Deflate;
@@ -9,19 +10,17 @@ namespace ZLibWrapper.Deflate;
 /// <param name="state"></param>
 public readonly struct DeflateLogic(DeflateLogicState state)
 {
-    public DeflateLogicDecision Decide(
-        NonFatalReturnCode? lastReturnCode,
-        DeflateStreamView streamView)
+    public DeflateLogicDecision Decide(DeflateCallResult? lastDeflateCall)
     {
-        GuardAgainstNeedDictionary(lastReturnCode);
+        GuardAgainstNeedDictionary(lastDeflateCall);
         switch (state)
         {
             case DeflateLogicState.Uninitialized:
-                return DecideWhenUninitialized(lastReturnCode, streamView);
+                return DecideWhenUninitialized(lastDeflateCall);
             case DeflateLogicState.Decompressing:
-                return DecideWhenDecompressing(lastReturnCode, streamView);
+                return DecideWhenDecompressing(lastDeflateCall);
             case DeflateLogicState.Finishing:
-                return DecideWhenFinishingStream(lastReturnCode, streamView);
+                return DecideWhenFinishingStream(lastDeflateCall);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(state),
@@ -30,9 +29,9 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         }
     }
 
-    private void GuardAgainstNeedDictionary(NonFatalReturnCode? lastReturnCode)
+    private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
     {
-        if (lastReturnCode is NonFatalReturnCode.Z_NEED_DICT)
+        if (lastDeflateCall?.ReturnCode is NonFatalReturnCode.Z_NEED_DICT)
         {
             throw new NotSupportedException(
                 "The use of dictionaries for better compression is not supported!");
@@ -40,10 +39,9 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenUninitialized(
-        NonFatalReturnCode? lastReturnCode,
-        DeflateStreamView streamView)
+        DeflateCallResult? lastDeflateCall)
     {
-        if (lastReturnCode is not null)
+        if (lastDeflateCall is not null)
         {
             throw new Exception(
                 "Unexpectedly received previous return value while in uninitialized state!");
@@ -55,17 +53,16 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenDecompressing(
-        NonFatalReturnCode? lastReturnCode,
-        DeflateStreamView streamView)
+        DeflateCallResult? lastDeflateCall)
     {
-        if (streamView.AvailableOutputSpace == 0)
+        if (lastDeflateCall!.Value.UpdatedAvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
                 DeflateLogicAction.MakeRoomInOutputBuffer);
         }
 
-        if (streamView.AvailableInputSpace == 0)
+        if (lastDeflateCall!.Value.UpdatedAvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
@@ -78,8 +75,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
-        NonFatalReturnCode? lastReturnCode,
-        DeflateStreamView streamView)
+        DeflateCallResult? lastDeflateCall)
     {
         throw new NotImplementedException();
     }
@@ -94,6 +90,13 @@ public readonly struct DeflateLogic(DeflateLogicState state)
 public record struct DeflateStreamView(
     int AvailableInputSpace,
     int AvailableOutputSpace);
+
+public readonly record struct DeflateCallResult(
+    ZFlushValue FlushValue,
+    int UpdatedAvailableInputSpace,
+    int UpdatedAvailableOutputSpace,
+    NonFatalReturnCode ReturnCode
+);
 
 /// <summary>
 /// Current state of the <see cref="DeflateLogic"/>.
