@@ -14,4 +14,5 @@ public enum BookKeepingAction
 
     MakeRoomInOutputBuffer,
 
+    Complete,
 }

@@ -90,7 +90,12 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             );
         }
 
-        throw new NotImplementedException();
+        if (lastDeflateCall.ReturnCode is NonFatalReturnCode.Z_STREAM_END)
+        {
+            return new DeflateLogicDecision(new DeflateLogic(DeflateLogicState.Finished), DeflateAction.BookKeep(BookKeepingAction.Complete));
+        }
+
+        throw new ArgumentException();
     }
 
     private DeflateCallResult Require(DeflateCallResult? lastDeflateCall)
@@ -149,7 +154,9 @@ public enum DeflateLogicState
 
     Compressing,
 
-    Finishing
+    Finishing,
+
+    Finished
 }
 
 /// <summary>
