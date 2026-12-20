@@ -8,11 +8,9 @@ namespace ZLibWrapper.Deflate;
 /// <summary>
 /// Pure class for driving logic on what to do when decompressing
 /// </summary>
-/// <param name="state"></param>
-public readonly struct DeflateLogic(DeflateLogicState state)
+/// <param name="State"></param>
+public readonly record struct DeflateLogic(DeflateLogicState State)
 {
-    public DeflateLogicState State => state;
-
     public DeflateLogicDecision Decide(
         DeflateCallResult? lastDeflateCall,
         DeflateStreamView streamView,
@@ -20,7 +18,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     {
         GuardAgainstNeedDictionary(lastDeflateCall);
         GuardAgainstBufferError(lastDeflateCall);
-        return state switch
+        return State switch
         {
             DeflateLogicState.Uninitialized => new DeflateLogicDecision(
                 this,
@@ -35,8 +33,8 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             DeflateLogicState.Finished => throw new InvalidOperationException(
                 "Calling decide when the stream has finished is an invalid operation!"),
             _ => throw new ArgumentOutOfRangeException(
-                nameof(state),
-                state,
+                nameof(State),
+                State,
                 null)
         };
     }
