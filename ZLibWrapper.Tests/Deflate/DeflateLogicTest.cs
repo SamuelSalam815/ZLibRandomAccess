@@ -18,7 +18,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void UninitializedState_DecidesToInitialize()
     {
-        new DeflateLogic().Decide(null)
+        new DeflateLogic().Decide(null, false)
             .Action.ShouldBe(DeflateLogicAction.Initialize);
     }
 
@@ -26,7 +26,7 @@ public class DeflateLogicTest
     public void ProvidingNonNullReturnValueWhenUninitialized_ShouldThrow()
     {
         var action = () =>
-            (object)new DeflateLogic().Decide(new DeflateCallResult());
+            (object)new DeflateLogic().Decide(new DeflateCallResult(), false);
 
         action.ShouldThrow<Exception>();
     }
@@ -40,7 +40,8 @@ public class DeflateLogicTest
                     ZFlushValue.Z_NO_FLUSH,
                     0,
                     1,
-                    NonFatalReturnCode.Z_OK))
+                    NonFatalReturnCode.Z_OK),
+                false)
             .Action
             .ShouldBe(DeflateLogicAction.MakeRoomInInputBuffer);
     }
@@ -54,7 +55,8 @@ public class DeflateLogicTest
                     ZFlushValue.Z_NO_FLUSH,
                     0,
                     0,
-                    NonFatalReturnCode.Z_OK))
+                    NonFatalReturnCode.Z_OK),
+                false)
             .Action
             .ShouldBe(DeflateLogicAction.MakeRoomInOutputBuffer);
     }
@@ -68,7 +70,8 @@ public class DeflateLogicTest
                     ZFlushValue.Z_NO_FLUSH,
                     1,
                     1,
-                    NonFatalReturnCode.Z_OK))
+                    NonFatalReturnCode.Z_OK),
+                false)
             .Action
             .ShouldBe(DeflateLogicAction.CallDeflate);
     }
@@ -89,7 +92,8 @@ public class DeflateLogicTest
                 ZFlushValue.Z_NO_FLUSH,
                 0,
                 1,
-                NonFatalReturnCode.Z_NEED_DICT));
+                NonFatalReturnCode.Z_NEED_DICT),
+            false);
         action.ShouldThrow<UnreachableException>();
     }
 
@@ -106,7 +110,7 @@ public class DeflateLogicTest
         DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
             DeflateLogicState state)
     {
-        var action = () => (object)new DeflateLogic(state).Decide(null);
+        var action = () => (object)new DeflateLogic(state).Decide(null, false);
         action.ShouldThrow<ArgumentException>();
     }
 }
