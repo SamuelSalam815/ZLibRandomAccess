@@ -19,7 +19,7 @@ public class DeflateLogicTest
     public void UninitializedState_DecidesToInitialize()
     {
         new DeflateLogic().Decide(null, false)
-            .Action.ShouldBe(DeflateLogicAction.Initialize);
+            .ActionKind.ShouldBe(DeflateActionKind.Initialize);
     }
 
     [TestMethod]
@@ -42,8 +42,8 @@ public class DeflateLogicTest
                     1,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .Action
-            .ShouldBe(DeflateLogicAction.MakeRoomInInputBuffer);
+            .ActionKind
+            .ShouldBe(DeflateActionKind.MakeRoomInInputBuffer);
     }
 
     [TestMethod]
@@ -57,8 +57,8 @@ public class DeflateLogicTest
                     0,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .Action
-            .ShouldBe(DeflateLogicAction.MakeRoomInOutputBuffer);
+            .ActionKind
+            .ShouldBe(DeflateActionKind.MakeRoomInOutputBuffer);
     }
 
     [TestMethod]
@@ -72,8 +72,8 @@ public class DeflateLogicTest
                     1,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .Action
-            .ShouldBe(DeflateLogicAction.CallDeflate);
+            .ActionKind
+            .ShouldBe(DeflateActionKind.CallDeflate);
     }
 
     public static IEnumerable<object[]> AllDeflateLogicStates()
