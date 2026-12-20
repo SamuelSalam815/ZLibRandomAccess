@@ -76,7 +76,7 @@ public class DeflateLogicTest
     public static IEnumerable<object[]> AllDeflateLogicStates()
     {
         return Enum.GetValues<DeflateLogicState>()
-            .Select(v => new object[] { v });
+            .Select(state => new object[] { state });
     }
 
     [TestMethod]
@@ -93,11 +93,18 @@ public class DeflateLogicTest
         action.ShouldThrow<UnreachableException>();
     }
 
+    public static IEnumerable<object[]> AllInitializedDeflateLogicStates()
+    {
+        return Enum.GetValues<DeflateLogicState>()
+            .Where(state => state != DeflateLogicState.Uninitialized)
+            .Select(state => new object[] { state });
+    }
+
     [TestMethod]
-    [DataRow(DeflateLogicState.Decompressing)]
-    [DataRow(DeflateLogicState.Finishing)]
-    public void DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
-        DeflateLogicState state)
+    [DynamicData(nameof(AllInitializedDeflateLogicStates))]
+    public void
+        DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
+            DeflateLogicState state)
     {
         var action = () => (object)new DeflateLogic(state).Decide(null);
         action.ShouldThrow<ArgumentException>();
