@@ -92,24 +92,11 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    [DynamicData(nameof(AllInitializedDeflateLogicStates))]
-    public void
-        DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
-            DeflateLogicState state)
-    {
-        Func<object> action = () => new DeflateLogic(state).Decide(
-            null,
-            new DeflateStreamView(),
-            false);
-        action.ShouldThrow<ArgumentException>();
-    }
-
-    [TestMethod]
     public void DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
     {
         var result = new DeflateLogic(DeflateLogicState.Finishing)
             .Decide(
-                new DeflateCallResult(),
+                new DeflateCallResult(ZFlushValue.Z_FINISH, NonFatalReturnCode.Z_OK),
                 new DeflateStreamView(),
                 true);
 
