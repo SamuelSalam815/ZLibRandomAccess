@@ -1,4 +1,5 @@
-﻿using JetBrains.Annotations;
+﻿using System;
+using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibBindings.Constants;
@@ -18,7 +19,7 @@ public class DeflateActionTest
     }
 
     [TestMethod]
-    public void CanRetrieveFlushValue_WhenCreatingCallDeflateAction()
+    public void TryGetDeflate_SucceedsWhenActionIsDeflate()
     {
         var expected = ZFlushValue.Z_FINISH;
         DeflateAction
@@ -27,5 +28,20 @@ public class DeflateActionTest
             .ShouldBeTrue();
 
         actual.ShouldBe(expected);
+    }
+
+    [TestMethod]
+    public void PerformBookKeepingWithDeflateKind_Throws()
+    {
+        var action = () =>
+            (object)DeflateAction.PerformBookKeeping(
+                DeflateActionKind.CallDeflate);
+        action.ShouldThrow<Exception>();
+    }
+
+    [TestMethod]
+    public void PerformBookKeepingWithNonDeflateKind_Succeeds()
+    {
+        DeflateAction.PerformBookKeeping(DeflateActionKind.Initialize);
     }
 }

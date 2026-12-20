@@ -14,6 +14,16 @@ public readonly struct DeflateAction
         return new(DeflateActionKind.CallDeflate, flushValue);
     }
 
+    public static DeflateAction PerformBookKeeping(DeflateActionKind kind)
+    {
+        if (kind == DeflateActionKind.CallDeflate)
+        {
+            throw new Exception($"{kind} is a call deflate");
+        }
+
+        return new(kind, null);
+    }
+
     private DeflateAction(DeflateActionKind kind, ZFlushValue? flushValue)
     {
         Kind = kind;
