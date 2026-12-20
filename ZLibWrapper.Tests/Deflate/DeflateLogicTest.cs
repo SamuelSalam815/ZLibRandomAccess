@@ -18,7 +18,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void UninitializedState_DecidesToInitialize()
     {
-        new DeflateLogic().Decide(null, false)
+        new DeflateLogic().Decide(null, new DeflateStreamView(), false)
             .Action.ShouldBe(DeflateAction.Initialize);
     }
 
@@ -26,7 +26,7 @@ public class DeflateLogicTest
     public void ProvidingNonNullCallResultWhenUninitialized_ShouldThrow()
     {
         var action = () =>
-            (object)new DeflateLogic().Decide(new DeflateCallResult(), false);
+            (object)new DeflateLogic().Decide(new DeflateCallResult(), new DeflateStreamView(), false);
 
         action.ShouldThrow<Exception>();
     }
@@ -38,9 +38,8 @@ public class DeflateLogicTest
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
-                    0,
-                    1,
                     NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(0, 1),
                 false)
             .Action
             .ShouldBe(DeflateAction.MakeRoomInInputBuffer);
@@ -53,9 +52,8 @@ public class DeflateLogicTest
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
-                    0,
-                    0,
                     NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(),
                 false)
             .Action
             .ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
@@ -68,9 +66,8 @@ public class DeflateLogicTest
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
-                    1,
-                    1,
                     NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(1,1),
                 false)
             .Action
             .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
@@ -90,9 +87,8 @@ public class DeflateLogicTest
         var action = () => (object)new DeflateLogic(state).Decide(
             new DeflateCallResult(
                 ZFlushValue.Z_NO_FLUSH,
-                0,
-                1,
                 NonFatalReturnCode.Z_NEED_DICT),
+            new DeflateStreamView(0,1),
             false);
         action.ShouldThrow<UnreachableException>();
     }
@@ -110,7 +106,7 @@ public class DeflateLogicTest
         DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
             DeflateLogicState state)
     {
-        var action = () => (object)new DeflateLogic(state).Decide(null, false);
+        var action = () => (object)new DeflateLogic(state).Decide(null, new DeflateStreamView(), false);
         action.ShouldThrow<ArgumentException>();
     }
 
@@ -120,6 +116,7 @@ public class DeflateLogicTest
         var action = () => (object)new DeflateLogic(DeflateLogicState.Finishing)
             .Decide(
                 new DeflateCallResult(),
+                new DeflateStreamView(),
                 false);
 
         action.ShouldThrow<ArgumentException>();
@@ -131,6 +128,7 @@ public class DeflateLogicTest
         var result = new DeflateLogic(DeflateLogicState.Finishing)
             .Decide(
                 new DeflateCallResult(),
+                new DeflateStreamView(),
                 true);
 
         result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
