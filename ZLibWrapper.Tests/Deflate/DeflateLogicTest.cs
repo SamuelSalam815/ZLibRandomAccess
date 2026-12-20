@@ -23,6 +23,13 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
+    public void DecidingWhileUninitialized_ShouldTransitionToCompressingState()
+    {
+        new DeflateLogic().Decide(null, new DeflateStreamView(), false)
+            .NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
+    }
+
+    [TestMethod]
     public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
     {
         new DeflateLogic(DeflateLogicState.Compressing)
@@ -207,4 +214,6 @@ public class DeflateLogicTest
         result.Action.ShouldBe(
             DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
     }
+
+
 }
