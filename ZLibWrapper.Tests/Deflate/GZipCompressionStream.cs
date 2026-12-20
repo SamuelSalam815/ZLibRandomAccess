@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
@@ -76,10 +77,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private void WriteFromInputPointer(byte* inputBuffer, int bufferLength)
     {
-        DeflateLogicDecision result;
-        do
+        var breakLoopGracefully = false;
+        const int maxIterations = 10_000;
+        int iterations;
+        for (iterations = 0; iterations < maxIterations && !breakLoopGracefully; iterations++ )
         {
-            result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
+            var result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
             _logic = result.NewLogic;
             if (result.Action.TryGetBookKeeping(out var bookKeeping))
             {
@@ -90,6 +93,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                         continue;
                     case BookKeepingAction.Throw:
                     case BookKeepingAction.MakeRoomInInputBuffer:
+                        breakLoopGracefully = true;
                         continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
                         WriteToOutputStream();
@@ -107,10 +111,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     flushValue.Value).GuardAgainstFatalErrors(_stream);
                 _lastDeflateCallResult = new DeflateCallResult(flushValue.Value, returnCode);
             }
+        }
 
-        } while (result.Action !=
-                 DeflateAction.BookKeep(
-                     BookKeepingAction.MakeRoomInInputBuffer));
+        if (!breakLoopGracefully)
+        {
+            // todo informative error message
+            throw new UnreachableException();
+        }
     }
 
     private void WriteToOutputStream()
