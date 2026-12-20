@@ -113,4 +113,15 @@ public class DeflateLogicTest
         var action = () => (object)new DeflateLogic(state).Decide(null, false);
         action.ShouldThrow<ArgumentException>();
     }
+
+    [TestMethod]
+    public void DecidingWhileFinishingButNotAtEndOfInput_Throws()
+    {
+        var action = () => (object)new DeflateLogic(DeflateLogicState.Finishing)
+            .Decide(
+                new DeflateCallResult(),
+                false);
+
+        action.ShouldThrow<ArgumentException>();
+    }
 }
