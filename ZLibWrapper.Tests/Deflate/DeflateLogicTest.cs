@@ -174,4 +174,16 @@ public class DeflateLogicTest
 
         action.ShouldThrow<ArgumentException>();
     }
+
+    [TestMethod]
+    public void DecidingWhenStreamIsFinished_ShouldThrow()
+    {
+        Func<object> action = () => new DeflateLogic(DeflateLogicState.Finished)
+            .Decide(
+                new DeflateCallResult(),
+                new DeflateStreamView(),
+                false);
+
+        action.ShouldThrow<InvalidOperationException>();
+    }
 }
