@@ -140,7 +140,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
                 .GuardAgainstFatalErrors(_stream);
 
-            // todo: ensure return code is ok here
+            if (returnCode is not NonFatalReturnCode.Z_OK)
+            {
+                // todo: use a more speific exception type
+                throw new Exception($"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
+            }
+
             _stream->next_in = inputBuffer;
             _stream->avail_in = (uint)bufferLength;
             _stream->next_out = _outputBuffer;
