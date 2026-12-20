@@ -11,6 +11,8 @@ namespace ZLibWrapper.Deflate;
 /// <param name="state"></param>
 public readonly struct DeflateLogic(DeflateLogicState state)
 {
+    public DeflateLogicState State => state;
+
     public DeflateLogicDecision Decide(
         DeflateCallResult? lastDeflateCall,
         bool reachedEndOfInput)
@@ -102,6 +104,15 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             throw new ArgumentException(
                 $"Expected end of input to be reached while in state '{state}', but arguments indicate otherwise.");
         }
+
+        if (lastDeflateCall.UpdatedAvailableOutputSpace == 0)
+        {
+            return new DeflateLogicDecision(
+                this,
+                DeflateAction.MakeRoomInOutputBuffer
+            );
+        }
+
         throw new NotImplementedException();
     }
 }
