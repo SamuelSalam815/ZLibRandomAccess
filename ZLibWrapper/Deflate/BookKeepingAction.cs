@@ -4,15 +4,14 @@
 /// An instruction from <see cref="DeflateLogic"/> for execution by code that
 /// actually performs mutation
 /// </summary>
-public enum DeflateActionKind
+public enum BookKeepingAction
 {
+    Throw = -1,
+
     Initialize = 0,
 
-    CallDeflate = 1,
+    MakeRoomInInputBuffer,
 
-    MakeRoomInInputBuffer = 2,
+    MakeRoomInOutputBuffer,
 
-    MakeRoomInOutputBuffer = 3,
-
-    Throw = -1
 }

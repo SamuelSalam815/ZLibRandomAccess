@@ -19,7 +19,7 @@ public class DeflateLogicTest
     public void UninitializedState_DecidesToInitialize()
     {
         new DeflateLogic().Decide(null, false)
-            .ActionKind.ShouldBe(DeflateActionKind.Initialize);
+            .Action.ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.Initialize));
     }
 
     [TestMethod]
@@ -42,8 +42,8 @@ public class DeflateLogicTest
                     1,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .ActionKind
-            .ShouldBe(DeflateActionKind.MakeRoomInInputBuffer);
+            .Action
+            .ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer));
     }
 
     [TestMethod]
@@ -57,8 +57,8 @@ public class DeflateLogicTest
                     0,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .ActionKind
-            .ShouldBe(DeflateActionKind.MakeRoomInOutputBuffer);
+            .Action
+            .ShouldBe(DeflateAction.PerformBookKeeping(BookKeepingAction.MakeRoomInOutputBuffer));
     }
 
     [TestMethod]
@@ -72,8 +72,8 @@ public class DeflateLogicTest
                     1,
                     NonFatalReturnCode.Z_OK),
                 false)
-            .ActionKind
-            .ShouldBe(DeflateActionKind.CallDeflate);
+            .Action
+            .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
     }
 
     public static IEnumerable<object[]> AllDeflateLogicStates()
