@@ -96,7 +96,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     case BookKeepingAction.Initialize:
                         ExecuteInitialize(inputBuffer, bufferLength);
                         continue;
-                    case BookKeepingAction.Throw:
                     case BookKeepingAction.MakeRoomInInputBuffer:
                         // we're only provided one input buffer, and have
                         // already read it, so we can only stop.

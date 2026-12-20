@@ -6,8 +6,6 @@
 /// </summary>
 public enum BookKeepingAction
 {
-    Throw = -1,
-
     Initialize = 0,
 
     MakeRoomInInputBuffer,
