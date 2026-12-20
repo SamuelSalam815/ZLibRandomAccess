@@ -11,7 +11,7 @@ public readonly struct DeflateAction
 
     public static DeflateAction CallDeflate(ZFlushValue flushValue)
     {
-        return new(DeflateActionKind.CallDeflate, flushValue);
+        return new DeflateAction(DeflateActionKind.CallDeflate, flushValue);
     }
 
     public static DeflateAction PerformBookKeeping(DeflateActionKind kind)
@@ -21,7 +21,7 @@ public readonly struct DeflateAction
             throw new Exception($"{kind} is a call deflate");
         }
 
-        return new(kind, null);
+        return new DeflateAction(kind, null);
     }
 
     private DeflateAction(DeflateActionKind kind, ZFlushValue? flushValue)

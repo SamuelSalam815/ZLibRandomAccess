@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -31,7 +33,7 @@ public class DeflateActionTest
     }
 
     [TestMethod]
-    public void PerformBookKeepingWithDeflateKind_Throws()
+    public void PerformBookKeepingThrows_WhenActionIsCallDeflate()
     {
         var action = () =>
             (object)DeflateAction.PerformBookKeeping(
@@ -39,9 +41,19 @@ public class DeflateActionTest
         action.ShouldThrow<Exception>();
     }
 
-    [TestMethod]
-    public void PerformBookKeepingWithNonDeflateKind_Succeeds()
+    public static IEnumerable<object[]> DeflateActionsExceptCallDeflate()
     {
-        DeflateAction.PerformBookKeeping(DeflateActionKind.Initialize);
+        return Enum
+            .GetValues<DeflateActionKind>()
+            .Except([DeflateActionKind.CallDeflate])
+            .Select(x => new object[] { x });
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(DeflateActionsExceptCallDeflate))]
+    public void PerformBookKeepingSucceed_WhenActionIsNotCallDeflate(DeflateActionKind kind)
+    {
+        var action = () => (object)DeflateAction.PerformBookKeeping(kind);
+        action.ShouldNotThrow();
     }
 }
