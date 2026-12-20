@@ -1,10 +1,13 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.IO.Compression;
+using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
 using ZLibBindings.State;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Tests.Deflate;
 
@@ -55,22 +58,40 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (result.Action.TryGetBookKeeping(out var bookKeeping) &&
             bookKeeping == BookKeepingAction.Initialize)
         {
+            stream->zalloc = null;
+            stream->zfree = null;
+            stream->opaque = null;
             ZLibLowLevelBindings.deflateInit2(
                 stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
-                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream);
+                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
+                .GuardAgainstFatalErrors(stream);
         }
+
+        throw new NotImplementedException();
     }
 
-    public override bool CanRead { get; }
-    public override bool CanSeek { get; }
-    public override bool CanWrite { get; }
+    public override bool CanRead { get; } = false;
+    public override bool CanSeek { get; } = false;
+    public override bool CanWrite =>
+        _logic.State is not (DeflateLogicState.Finished
+            or DeflateLogicState.Finishing);
     public override long Length { get; }
     public override long Position { get; set; }
 
     protected override void OnDisposeAndNotLeavingOpen()
     {
         _outputStream.Dispose();
+    }
+
+    protected override void Dispose(bool isDisposing)
+    {
+        if (stream != null)
+        {
+            Marshal.FreeHGlobal((nint)stream);
+            stream = null;
+        }
+        base.Dispose(isDisposing);
     }
 }
