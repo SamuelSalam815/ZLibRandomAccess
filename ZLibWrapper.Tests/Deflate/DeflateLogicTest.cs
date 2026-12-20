@@ -92,4 +92,14 @@ public class DeflateLogicTest
                 NonFatalReturnCode.Z_NEED_DICT));
         action.ShouldThrow<UnreachableException>();
     }
+
+    [TestMethod]
+    [DataRow(DeflateLogicState.Decompressing)]
+    [DataRow(DeflateLogicState.Finishing)]
+    public void DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
+        DeflateLogicState state)
+    {
+        var action = () => (object)new DeflateLogic(state).Decide(null);
+        action.ShouldThrow<ArgumentException>();
+    }
 }

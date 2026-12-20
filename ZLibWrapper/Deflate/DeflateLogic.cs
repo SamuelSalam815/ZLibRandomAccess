@@ -19,8 +19,10 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             case DeflateLogicState.Uninitialized:
                 return DecideWhenUninitialized(lastDeflateCall);
             case DeflateLogicState.Decompressing:
+                ArgumentNullException.ThrowIfNull(lastDeflateCall);
                 return DecideWhenDecompressing(lastDeflateCall);
             case DeflateLogicState.Finishing:
+                ArgumentNullException.ThrowIfNull(lastDeflateCall);
                 return DecideWhenFinishingStream(lastDeflateCall);
             default:
                 throw new ArgumentOutOfRangeException(
