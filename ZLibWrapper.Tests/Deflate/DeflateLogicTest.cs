@@ -23,7 +23,7 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void ProvidingNonNullReturnValueWhenUninitialized_ShouldThrow()
+    public void ProvidingNonNullCallResultWhenUninitialized_ShouldThrow()
     {
         var action = () =>
             (object)new DeflateLogic().Decide(new DeflateCallResult(), false);
