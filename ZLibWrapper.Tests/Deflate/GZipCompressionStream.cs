@@ -49,7 +49,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Flush()
     {
-        throw new System.NotImplementedException();
+        checked
+        {
+            var numberOfBytesToWrite = OutputBufferSize - _stream->avail_out;
+            _outputStream.Write(new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
+            _stream->next_out = _outputBuffer;
+            _stream->avail_out = OutputBufferSize;
+        }
     }
 
     public override int Read(byte[] buffer, int offset, int count)
@@ -97,7 +103,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                         breakLoopGracefully = true;
                         continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
-                        WriteToOutputStream();
+                        Flush();
                         break;
                     case BookKeepingAction.Complete:
                     default:
@@ -117,17 +123,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (!breakLoopGracefully)
         {
             throw new UnreachableException($"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
-        }
-    }
-
-    private void WriteToOutputStream()
-    {
-        checked
-        {
-            var numberOfBytesToWrite = OutputBufferSize - _stream->avail_out;
-            _outputStream.Write(new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
-            _stream->next_out = _outputBuffer;
-            _stream->avail_out = OutputBufferSize;
         }
     }
 
