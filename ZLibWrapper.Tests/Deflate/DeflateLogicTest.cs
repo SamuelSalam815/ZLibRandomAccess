@@ -25,7 +25,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
     {
-        new DeflateLogic(DeflateLogicState.Decompressing)
+        new DeflateLogic(DeflateLogicState.Compressing)
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
@@ -39,7 +39,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
     {
-        new DeflateLogic(DeflateLogicState.Decompressing)
+        new DeflateLogic(DeflateLogicState.Compressing)
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
@@ -53,7 +53,7 @@ public class DeflateLogicTest
     [TestMethod]
     public void DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
     {
-        new DeflateLogic(DeflateLogicState.Decompressing)
+        new DeflateLogic(DeflateLogicState.Compressing)
             .Decide(
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
@@ -123,6 +123,20 @@ public class DeflateLogicTest
                 true);
 
         result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
+        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+    }
+
+    [TestMethod]
+    public void
+        DecidingWhenReachingEndOfInputAndCompressing_TransitionsToFinishingState()
+    {
+        var result = new DeflateLogic(DeflateLogicState.Compressing)
+            .Decide(
+                new DeflateCallResult(ZFlushValue.Z_NO_FLUSH, NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(10,10),
+                true);
+
+        result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
         result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
     }
 }
