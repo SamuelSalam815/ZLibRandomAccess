@@ -15,60 +15,190 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(DeflateLogic))]
 public class DeflateLogicTest
 {
-    [TestMethod]
-    public void UninitializedState_DecidesToInitialize()
+    [TestClass]
+    public class WhenUninitialized
     {
-        new DeflateLogic().Decide(null, new DeflateStreamView(), false)
-            .Action.ShouldBe(DeflateAction.Initialize);
+        [TestMethod]
+        public void UninitializedState_DecidesToInitialize()
+        {
+            new DeflateLogic().Decide(null, new DeflateStreamView(), false)
+                .Action.ShouldBe(DeflateAction.Initialize);
+        }
+
+        [TestMethod]
+        public void
+            DecidingWhileUninitialized_ShouldTransitionToCompressingState()
+        {
+            new DeflateLogic().Decide(null, new DeflateStreamView(), false)
+                .NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
+        }
     }
 
-    [TestMethod]
-    public void DecidingWhileUninitialized_ShouldTransitionToCompressingState()
+    [TestClass]
+    public class WhenCompressing
     {
-        new DeflateLogic().Decide(null, new DeflateStreamView(), false)
-            .NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
+        [TestMethod]
+        public void
+            DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
+        {
+            new DeflateLogic(DeflateLogicState.Compressing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_NO_FLUSH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(0, 1),
+                    false)
+                .Action
+                .ShouldBe(DeflateAction.MakeRoomInInputBuffer);
+        }
+
+        [TestMethod]
+        public void
+            DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
+        {
+            new DeflateLogic(DeflateLogicState.Compressing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_NO_FLUSH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(),
+                    false)
+                .Action
+                .ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
+        }
+
+        [TestMethod]
+        public void
+            DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
+        {
+            new DeflateLogic(DeflateLogicState.Compressing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_NO_FLUSH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(1, 1),
+                    false)
+                .Action
+                .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+        }
+
+        [TestMethod]
+        public void
+            DecidingWhenReachingEndOfInputAndCompressing_TransitionsToFinishingState()
+        {
+            var result = new DeflateLogic(DeflateLogicState.Compressing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_NO_FLUSH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(10, 10),
+                    true);
+
+            result.Action.ShouldBe(
+                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
+            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+        }
+
+        [TestMethod]
+        public void
+            WhenDecidingInCompressingStateWithoutPreviousDeflateReturnValue_ThenDecisionIsToCallDeflate()
+        {
+            var result = new DeflateLogic(DeflateLogicState.Compressing)
+                .Decide(
+                    null,
+                    new DeflateStreamView(10, 12),
+                    false);
+
+            result.NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
+            result.Action.ShouldBe(
+                DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+        }
     }
 
-    [TestMethod]
-    public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
+    [TestClass]
+    public class WhenFinishing
     {
-        new DeflateLogic(DeflateLogicState.Compressing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_NO_FLUSH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(0, 1),
-                false)
-            .Action
-            .ShouldBe(DeflateAction.MakeRoomInInputBuffer);
+        [TestMethod]
+        public void
+            DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
+        {
+            var result = new DeflateLogic(DeflateLogicState.Finishing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_FINISH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(),
+                    true);
+
+            result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
+            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+        }
+
+        [TestMethod]
+        public void StreamEndReturnCode_ShouldTransitionToFinishedState()
+        {
+            new DeflateLogic(DeflateLogicState.Finishing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_FINISH,
+                        NonFatalReturnCode.Z_STREAM_END),
+                    new DeflateStreamView(0, 12),
+                    true)
+                .NewLogic.State.ShouldBe(DeflateLogicState.Finished);
+        }
+
+        [TestMethod]
+        public void NotUsingZFinishWhenFinishingStream_ShouldThrow()
+        {
+            Func<object> action = () =>
+                new DeflateLogic(DeflateLogicState.Finishing)
+                    .Decide(
+                        new DeflateCallResult(
+                            ZFlushValue.Z_NO_FLUSH,
+                            NonFatalReturnCode.Z_OK),
+                        new DeflateStreamView(),
+                        false);
+
+            action.ShouldThrow<ArgumentException>();
+        }
+
+        [TestMethod]
+        public void DecidingWhenStreamIsFinished_ShouldThrow()
+        {
+            Func<object> action = () =>
+                new DeflateLogic(DeflateLogicState.Finished)
+                    .Decide(
+                        new DeflateCallResult(),
+                        new DeflateStreamView(),
+                        false);
+
+            action.ShouldThrow<InvalidOperationException>();
+        }
+
+        [TestMethod]
+        public void DecidingWhenStreamIsFinishing_ContinuesWhileReturnCodeIsOk()
+        {
+            var result = new DeflateLogic(DeflateLogicState.Finishing)
+                .Decide(
+                    new DeflateCallResult(
+                        ZFlushValue.Z_FINISH,
+                        NonFatalReturnCode.Z_OK),
+                    new DeflateStreamView(0, 12),
+                    true);
+
+            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+            result.Action.ShouldBe(
+                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
+        }
     }
 
-    [TestMethod]
-    public void DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
+    [TestClass]
+    public class WhenFinished
     {
-        new DeflateLogic(DeflateLogicState.Compressing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_NO_FLUSH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(),
-                false)
-            .Action
-            .ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
-    }
-
-    [TestMethod]
-    public void DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
-    {
-        new DeflateLogic(DeflateLogicState.Compressing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_NO_FLUSH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(1, 1),
-                false)
-            .Action
-            .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
+        [TestMethod]
+        public void TestTest()
+        {
+        }
     }
 
     public static IEnumerable<object[]> AllDeflateLogicStates()
@@ -77,9 +207,16 @@ public class DeflateLogicTest
             .Select(state => new object[] { state });
     }
 
+    public static IEnumerable<object[]> AllInitializedDeflateLogicStates()
+    {
+        return Enum.GetValues<DeflateLogicState>()
+            .Where(state => state != DeflateLogicState.Uninitialized)
+            .Select(state => new object[] { state });
+    }
+
     [TestMethod]
     [DynamicData(nameof(AllDeflateLogicStates))]
-    public void NeedDictionaryInAnyState_ThrowsException(
+    public void ReceivingNeedDictionaryReturnCode_ThrowsException(
         DeflateLogicState state)
     {
         Func<object> action = () => new DeflateLogic(state).Decide(
@@ -91,47 +228,9 @@ public class DeflateLogicTest
         action.ShouldThrow<UnreachableException>();
     }
 
-    public static IEnumerable<object[]> AllInitializedDeflateLogicStates()
-    {
-        return Enum.GetValues<DeflateLogicState>()
-            .Where(state => state != DeflateLogicState.Uninitialized)
-            .Select(state => new object[] { state });
-    }
-
-    [TestMethod]
-    public void DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
-    {
-        var result = new DeflateLogic(DeflateLogicState.Finishing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_FINISH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(),
-                true);
-
-        result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
-        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-    }
-
-    [TestMethod]
-    public void
-        DecidingWhenReachingEndOfInputAndCompressing_TransitionsToFinishingState()
-    {
-        var result = new DeflateLogic(DeflateLogicState.Compressing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_NO_FLUSH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(10, 10),
-                true);
-
-        result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-    }
-
     [TestMethod]
     [DynamicData(nameof(AllInitializedDeflateLogicStates))]
-    public void BufferErrorReturnCode_ShouldThrowInInitializedStates(
+    public void ReceivingBufferErrorReturnCodeInInitializedStates_ShouldThrow(
         DeflateLogicState state)
     {
         Func<object> action = () => new DeflateLogic(state)
@@ -144,76 +243,4 @@ public class DeflateLogicTest
 
         action.ShouldThrow<UnreachableException>();
     }
-
-    [TestMethod]
-    public void StreamEndReturnCode_ShouldTransitionToFinishedState()
-    {
-        new DeflateLogic(DeflateLogicState.Finishing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_FINISH,
-                    NonFatalReturnCode.Z_STREAM_END),
-                new DeflateStreamView(0, 12),
-                true)
-            .NewLogic.State.ShouldBe(DeflateLogicState.Finished);
-    }
-
-    [TestMethod]
-    public void NotUsingZFinishWhenFinishingStream_ShouldThrow()
-    {
-        Func<object> action = () =>
-            new DeflateLogic(DeflateLogicState.Finishing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_NO_FLUSH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(),
-                    false);
-
-        action.ShouldThrow<ArgumentException>();
-    }
-
-    [TestMethod]
-    public void DecidingWhenStreamIsFinished_ShouldThrow()
-    {
-        Func<object> action = () => new DeflateLogic(DeflateLogicState.Finished)
-            .Decide(
-                new DeflateCallResult(),
-                new DeflateStreamView(),
-                false);
-
-        action.ShouldThrow<InvalidOperationException>();
-    }
-
-    [TestMethod]
-    public void DecidingWhenStreamIsFinishing_ContinuesWhileReturnCodeIsOk()
-    {
-        var result = new DeflateLogic(DeflateLogicState.Finishing)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_FINISH,
-                    NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(0, 12),
-                true);
-
-        result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-        result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-    }
-
-    [TestMethod]
-    public void
-        WhenDecidingInCompressingStateWithoutPreviousDeflateReturnValue_ThenDecisionIsToCallDeflate()
-    {
-        var result = new DeflateLogic(DeflateLogicState.Compressing)
-            .Decide(
-                null,
-                new DeflateStreamView(10, 12),
-                false);
-
-        result.NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
-        result.Action.ShouldBe(
-            DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
-    }
-
-
 }
