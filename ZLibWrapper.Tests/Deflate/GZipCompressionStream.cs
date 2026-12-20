@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
@@ -35,7 +36,14 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         _outputStream = outputStream;
         _stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
+
+        // Zero-out the newly allocated memory
+        *_stream = new z_stream_s();
         _outputBuffer = (byte*)Marshal.AllocHGlobal(OutputBufferSize);
+        for (var i = 0; i < outputStream.Length; i++)
+        {
+            _outputBuffer[i] = 0;
+        }
     }
 
     public override void Flush()
@@ -60,8 +68,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        DeflateLogicDecision result;
+        fixed (byte* bufferPtr = buffer)
+        {
+            WriteFromInputPointer(bufferPtr, count);
+        }
+    }
 
+    private void WriteFromInputPointer(byte* inputBuffer, int bufferLength)
+    {
+        DeflateLogicDecision result;
         do
         {
             result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
@@ -71,10 +86,11 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                 switch (bookKeeping)
                 {
                     case BookKeepingAction.Initialize:
-                        ExecuteInitialize();
+                        ExecuteInitialize(inputBuffer, bufferLength);
                         continue;
                     case BookKeepingAction.Throw:
                     case BookKeepingAction.MakeRoomInInputBuffer:
+                        continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
                     case BookKeepingAction.Complete:
                     default:
@@ -93,20 +109,23 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         } while (result.Action !=
                  DeflateAction.BookKeep(
                      BookKeepingAction.MakeRoomInInputBuffer));
-
     }
 
-    private void ExecuteInitialize()
+    private void ExecuteInitialize(byte* inputBuffer, int bufferLength)
     {
         _stream->zalloc = null;
         _stream->zfree = null;
         _stream->opaque = null;
-        ZLibLowLevelBindings.deflateInit2(
+        var returnCode = ZLibLowLevelBindings.deflateInit2(
                 _stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
                 ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
             .GuardAgainstFatalErrors(_stream);
+
+        // todo: ensure return code is ok here
+        _stream->next_in = inputBuffer;
+        _stream->avail_in = (uint)bufferLength;
     }
 
     public override bool CanRead { get; } = false;
