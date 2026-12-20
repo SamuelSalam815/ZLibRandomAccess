@@ -18,6 +18,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     private z_stream_s* _stream;
 
     private const int OutputBufferSize = 1024;
+
     private readonly byte* _outputBuffer;
 
     private Span<byte> OutputBuffer =>
@@ -29,11 +30,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly Stream _outputStream;
 
-    public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) : base(leaveOpen)
+    public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) :
+        base(leaveOpen)
     {
         _outputStream = outputStream;
         _stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
-        _outputBuffer =  (byte*)Marshal.AllocHGlobal(OutputBufferSize);
+        _outputBuffer = (byte*)Marshal.AllocHGlobal(OutputBufferSize);
     }
 
     public override void Flush()
@@ -58,23 +60,49 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        var result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
-        _logic = result.NewLogic;
-        if (result.Action.TryGetBookKeeping(out var bookKeeping) &&
-            bookKeeping == BookKeepingAction.Initialize)
+        DeflateLogicDecision result;
+
+        do
         {
-            _stream->zalloc = null;
-            _stream->zfree = null;
-            _stream->opaque = null;
-            ZLibLowLevelBindings.deflateInit2(
+            result = _logic.Decide(_lastDeflateCallResult, StreamView, false);
+            _logic = result.NewLogic;
+            if (result.Action.TryGetBookKeeping(out var bookKeeping))
+            {
+                switch (bookKeeping)
+                {
+                    case BookKeepingAction.Initialize:
+                        ExecuteInitialize();
+                        continue;
+                    case BookKeepingAction.Throw:
+                    case BookKeepingAction.MakeRoomInInputBuffer:
+                    case BookKeepingAction.MakeRoomInOutputBuffer:
+                    case BookKeepingAction.Complete:
+                    default:
+                        throw new NotImplementedException();
+                }
+            }
+            else
+            {
+                throw new NotImplementedException();
+            }
+
+        } while (result.Action !=
+                 DeflateAction.BookKeep(
+                     BookKeepingAction.MakeRoomInInputBuffer));
+
+    }
+
+    private void ExecuteInitialize()
+    {
+        _stream->zalloc = null;
+        _stream->zfree = null;
+        _stream->opaque = null;
+        ZLibLowLevelBindings.deflateInit2(
                 _stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
                 ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-                .GuardAgainstFatalErrors(_stream);
-        }
-
-        throw new NotImplementedException();
+            .GuardAgainstFatalErrors(_stream);
     }
 
     public override bool CanRead { get; } = false;
@@ -98,6 +126,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             Marshal.FreeHGlobal((nint)_outputBuffer);
             _stream = null;
         }
+
         base.Dispose(isDisposing);
     }
 }
