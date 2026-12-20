@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
+using Microsoft.Testing.Platform.Extensions.TestFramework;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibBindings.Constants;
@@ -17,7 +18,8 @@ public class DeflateActionTest
     [TestMethod]
     public void TryGetDeflate_FailsWhenActionIsNotDeflate()
     {
-        new DeflateAction().TryGetDeflate(out _).ShouldBeFalse();
+        new DeflateAction().TryGetDeflate(out var flushValue).ShouldBeFalse();
+        flushValue.ShouldBeNull();
     }
 
     [TestMethod]
@@ -45,5 +47,24 @@ public class DeflateActionTest
     {
         var action = () => (object)DeflateAction.PerformBookKeeping(kind);
         action.ShouldNotThrow();
+    }
+
+    [TestMethod]
+    public void TryGetBookKeepingSucceeds_WhenActionIsBookKeepingAction()
+    {
+        DeflateAction
+            .PerformBookKeeping(BookKeepingAction.MakeRoomInInputBuffer)
+            .TryGetBookKeeping(out var action)
+            .ShouldBeTrue();
+        action.ShouldBe(BookKeepingAction.MakeRoomInInputBuffer);
+    }
+
+    [TestMethod]
+    public void TryGetBookKeepingFails_WhenActionIsCallDeflate()
+    {
+        DeflateAction.CallDeflate(ZFlushValue.Z_FINISH)
+            .TryGetBookKeeping(out var action)
+            .ShouldBeFalse();
+        action.ShouldBeNull();
     }
 }
