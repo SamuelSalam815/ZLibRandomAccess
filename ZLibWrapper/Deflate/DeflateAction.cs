@@ -30,4 +30,11 @@ public readonly struct DeflateAction
         flushValue = FlushValue;
         return flushValue != null;
     }
+
+    public bool TryGetBookKeeping(
+        [NotNullWhen(true)] out BookKeepingAction? action)
+    {
+        action = BookKeeping;
+        return action != null;
+    }
 }
