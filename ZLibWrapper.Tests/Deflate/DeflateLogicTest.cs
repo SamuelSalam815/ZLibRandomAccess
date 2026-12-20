@@ -58,7 +58,7 @@ public class DeflateLogicTest
                 new DeflateCallResult(
                     ZFlushValue.Z_NO_FLUSH,
                     NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(1,1),
+                new DeflateStreamView(1, 1),
                 false)
             .Action
             .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
@@ -79,7 +79,7 @@ public class DeflateLogicTest
             new DeflateCallResult(
                 ZFlushValue.Z_NO_FLUSH,
                 NonFatalReturnCode.Z_NEED_DICT),
-            new DeflateStreamView(0,1),
+            new DeflateStreamView(0, 1),
             false);
         action.ShouldThrow<UnreachableException>();
     }
@@ -97,7 +97,10 @@ public class DeflateLogicTest
         DecidingWithoutLastReturnValueInAnInitializedState_ThrowsException(
             DeflateLogicState state)
     {
-        var action = () => (object)new DeflateLogic(state).Decide(null, new DeflateStreamView(), false);
+        var action = () => (object)new DeflateLogic(state).Decide(
+            null,
+            new DeflateStreamView(),
+            false);
         action.ShouldThrow<ArgumentException>();
     }
 
@@ -132,11 +135,28 @@ public class DeflateLogicTest
     {
         var result = new DeflateLogic(DeflateLogicState.Compressing)
             .Decide(
-                new DeflateCallResult(ZFlushValue.Z_NO_FLUSH, NonFatalReturnCode.Z_OK),
-                new DeflateStreamView(10,10),
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    NonFatalReturnCode.Z_OK),
+                new DeflateStreamView(10, 10),
                 true);
 
         result.Action.ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
         result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(AllInitializedDeflateLogicStates))]
+    public void BufferErrorReturnCode_ShouldThrowInInitializedStates(DeflateLogicState state)
+    {
+        Func<object> action = () => new DeflateLogic(state)
+            .Decide(
+                new DeflateCallResult(
+                    ZFlushValue.Z_NO_FLUSH,
+                    NonFatalReturnCode.Z_BUF_ERROR),
+                new DeflateStreamView(),
+                false);
+
+        action.ShouldThrow<UnreachableException>();
     }
 }
