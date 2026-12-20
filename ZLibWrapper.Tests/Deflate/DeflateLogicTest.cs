@@ -23,15 +23,6 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void ProvidingNonNullCallResultWhenUninitialized_ShouldThrow()
-    {
-        var action = () =>
-            (object)new DeflateLogic().Decide(new DeflateCallResult(), new DeflateStreamView(), false);
-
-        action.ShouldThrow<Exception>();
-    }
-
-    [TestMethod]
     public void DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
     {
         new DeflateLogic(DeflateLogicState.Decompressing)

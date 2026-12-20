@@ -22,7 +22,9 @@ public readonly struct DeflateLogic(DeflateLogicState state)
         switch (state)
         {
             case DeflateLogicState.Uninitialized:
-                return DecideWhenUninitialized(lastDeflateCall);
+                return new DeflateLogicDecision(
+                    this,
+                    DeflateAction.Initialize);
             case DeflateLogicState.Decompressing:
                 return DecideWhenDecompressing(
                     Require(lastDeflateCall),
@@ -59,20 +61,6 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             throw new UnreachableException(
                 "The NEED_DICT return code was thought to be impossible during deflation!");
         }
-    }
-
-    private DeflateLogicDecision DecideWhenUninitialized(
-        DeflateCallResult? lastDeflateCall)
-    {
-        if (lastDeflateCall is null)
-        {
-            return new DeflateLogicDecision(
-                this,
-                DeflateAction.Initialize);
-        }
-
-        throw new Exception(
-            "Unexpectedly received previous return value while in uninitialized state!");
     }
 
     private DeflateLogicDecision DecideWhenDecompressing(
