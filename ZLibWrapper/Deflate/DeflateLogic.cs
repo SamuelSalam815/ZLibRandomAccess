@@ -19,17 +19,26 @@ public readonly struct DeflateLogic(DeflateLogicState state)
             case DeflateLogicState.Uninitialized:
                 return DecideWhenUninitialized(lastDeflateCall);
             case DeflateLogicState.Decompressing:
-                ArgumentNullException.ThrowIfNull(lastDeflateCall);
-                return DecideWhenDecompressing(lastDeflateCall);
+                return DecideWhenDecompressing(Require(lastDeflateCall));
             case DeflateLogicState.Finishing:
-                ArgumentNullException.ThrowIfNull(lastDeflateCall);
-                return DecideWhenFinishingStream(lastDeflateCall);
+                return DecideWhenFinishingStream(Require(lastDeflateCall));
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(state),
                     state,
                     null);
         }
+    }
+
+    private DeflateCallResult Require(DeflateCallResult? lastDeflateCall)
+    {
+        if (lastDeflateCall is not null)
+        {
+            return lastDeflateCall.Value;
+        }
+
+        throw new ArgumentException(
+            $"The current state ('{state}') requires the results from the last call to deflate, but results were found to be null.");
     }
 
     private void GuardAgainstNeedDictionary(DeflateCallResult? lastDeflateCall)
@@ -56,16 +65,16 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenDecompressing(
-        DeflateCallResult? lastDeflateCall)
+        DeflateCallResult lastDeflateCall)
     {
-        if (lastDeflateCall!.Value.UpdatedAvailableOutputSpace == 0)
+        if (lastDeflateCall.UpdatedAvailableOutputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
                 DeflateLogicAction.MakeRoomInOutputBuffer);
         }
 
-        if (lastDeflateCall!.Value.UpdatedAvailableInputSpace == 0)
+        if (lastDeflateCall.UpdatedAvailableInputSpace == 0)
         {
             return new DeflateLogicDecision(
                 this,
@@ -78,7 +87,7 @@ public readonly struct DeflateLogic(DeflateLogicState state)
     }
 
     private DeflateLogicDecision DecideWhenFinishingStream(
-        DeflateCallResult? lastDeflateCall)
+        DeflateCallResult lastDeflateCall)
     {
         throw new NotImplementedException();
     }
