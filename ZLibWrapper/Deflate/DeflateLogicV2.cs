@@ -1,13 +1,14 @@
-﻿using ZLibBindings.Constants;
+﻿using System.Diagnostics.CodeAnalysis;
+using ZLibBindings.Constants;
 using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Deflate;
 
 public enum DeflateRequestType : byte
 {
-    Write = 0,
-
-    Close = 1
+    Uninitialized,
+    Write,
+    Close
 }
 
 public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
@@ -34,7 +35,7 @@ public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
             case DeflateRequestType.Write:
                 if (returnCode is not NonFatalReturnCode.Z_OK)
                 {
-                    throw new Exception();
+                    ThrowOnUnhandledReturnCode(returnCode);
                 }
 
                 return remainingInputBytes > 0;
@@ -42,12 +43,28 @@ public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
                 if (returnCode is not (NonFatalReturnCode.Z_OK
                     or NonFatalReturnCode.Z_STREAM_END))
                 {
-                    throw new Exception();
+                    ThrowOnUnhandledReturnCode(returnCode);
                 }
 
                 return returnCode is NonFatalReturnCode.Z_OK;
             default:
                 throw new NotImplementedException();
+        }
+    }
+
+    [DoesNotReturn]
+    private void ThrowOnUnhandledReturnCode(NonFatalReturnCode returnCode)
+    {
+        throw new Exception(
+            $"Unexpectedly encountered return code '{returnCode}' for request type '{RequestType}'!");
+    }
+
+    private void GuardAgainstDefaultConstructor()
+    {
+        if (RequestType == DeflateRequestType.Uninitialized)
+        {
+            throw new Exception(
+                $"Unexpectedly encountered request '{RequestType}' - are you using a default constructed instance?");
         }
     }
 }

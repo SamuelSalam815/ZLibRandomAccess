@@ -24,7 +24,7 @@ public class DeflateLogicV2Test
     [TestMethod]
     public void WhenInputIsEmptyAndWriting_ShouldNotContinue()
     {
-        new DeflateLogicV2()
+        new DeflateLogicV2(DeflateRequestType.Write)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
                 0)
@@ -34,7 +34,7 @@ public class DeflateLogicV2Test
     [TestMethod]
     public void WhenInputIsNonEmptyAndWriting_ShouldContinue()
     {
-        new DeflateLogicV2()
+        new DeflateLogicV2(DeflateRequestType.Write)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
                 3)
