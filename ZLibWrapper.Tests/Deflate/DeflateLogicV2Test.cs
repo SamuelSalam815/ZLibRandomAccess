@@ -18,7 +18,7 @@ public class DeflateLogicV2Test
     [DataRow(DeflateRequestType.Close, ZFlushValue.Z_FINISH)]
     public void RequestType_MapsToExpectedFlushValue(DeflateRequestType requestType, ZFlushValue expectedFlushValue)
     {
-        new DeflateLogicV2().GetFlushValue(requestType).ShouldBe(expectedFlushValue);
+        new DeflateLogicV2(requestType).GetFlushValue().ShouldBe(expectedFlushValue);
     }
 
     [TestMethod]
@@ -26,7 +26,6 @@ public class DeflateLogicV2Test
     {
         new DeflateLogicV2()
             .ShouldContinue(
-                DeflateRequestType.Write,
                 NonFatalReturnCode.Z_OK,
                 0)
             .ShouldBeFalse();
@@ -37,7 +36,6 @@ public class DeflateLogicV2Test
     {
         new DeflateLogicV2()
             .ShouldContinue(
-                DeflateRequestType.Write,
                 NonFatalReturnCode.Z_OK,
                 3)
             .ShouldBeTrue();
@@ -51,9 +49,8 @@ public class DeflateLogicV2Test
     [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_NEED_DICT)]
     public void UnexpectedReturnCodes_ShouldThrow(DeflateRequestType requestType, NonFatalReturnCode returnCode)
     {
-        Action action = () => new DeflateLogicV2()
+        Action action = () => new DeflateLogicV2(requestType)
             .ShouldContinue(
-                requestType,
                 returnCode,
                 0);
 
@@ -63,9 +60,8 @@ public class DeflateLogicV2Test
     [TestMethod]
     public void WhenClosingOkReturnCode_ShouldContinue()
     {
-        new DeflateLogicV2()
+        new DeflateLogicV2(DeflateRequestType.Close)
             .ShouldContinue(
-                DeflateRequestType.Close,
                 NonFatalReturnCode.Z_OK,
                 0)
             .ShouldBeTrue();
@@ -74,9 +70,8 @@ public class DeflateLogicV2Test
     [TestMethod]
     public void WhenClosingStreamEndReturnCode_ShouldNotContinue()
     {
-        new DeflateLogicV2()
+        new DeflateLogicV2(DeflateRequestType.Close)
             .ShouldContinue(
-                DeflateRequestType.Close,
                 NonFatalReturnCode.Z_STREAM_END,
                 0)
             .ShouldBeFalse();
