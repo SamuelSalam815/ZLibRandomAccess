@@ -10,27 +10,26 @@ public enum DeflateRequestType : byte
     Close = 1
 }
 
-public struct DeflateLogicV2
+public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
 {
-    public ZFlushValue GetFlushValue(DeflateRequestType requestType)
+    public ZFlushValue GetFlushValue()
     {
-        return requestType switch
+        return RequestType switch
         {
             DeflateRequestType.Write => ZFlushValue.Z_NO_FLUSH,
             DeflateRequestType.Close => ZFlushValue.Z_FINISH,
             _ => throw new ArgumentOutOfRangeException(
-                nameof(requestType),
-                requestType,
+                nameof(RequestType),
+                RequestType,
                 null)
         };
     }
 
     public bool ShouldContinue(
-        DeflateRequestType requestType,
         NonFatalReturnCode returnCode,
         uint remainingInputBytes)
     {
-        switch (requestType)
+        switch (RequestType)
         {
             case DeflateRequestType.Write:
                 if (returnCode is not NonFatalReturnCode.Z_OK)
