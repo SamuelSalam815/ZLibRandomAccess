@@ -13,7 +13,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private DeflateCallResult? _lastDeflateCallResult = null;
 
-    private z_stream_s* _stream;
+    private ZStreamHandle _stream = new();
 
     private const int OutputBufferSize = 1024;
 
@@ -23,8 +23,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         new Span<byte>(_outputBuffer, OutputBufferSize);
 
     private DeflateStreamView StreamView => new(
-        _stream->avail_in,
-        _stream->avail_out);
+        _stream.Stream->avail_in,
+        _stream.Stream->avail_out);
 
     private readonly Stream _outputStream;
 
@@ -32,7 +32,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         base(leaveOpen)
     {
         _outputStream = outputStream;
-        _stream = (z_stream_s*)NativeMemory.AllocZeroed((nuint)sizeof(z_stream_s));
         _outputBuffer = (byte*)NativeMemory.AllocZeroed(OutputBufferSize);
     }
 
@@ -40,11 +39,10 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         checked
         {
-            var numberOfBytesToWrite = OutputBufferSize - _stream->avail_out;
+            var numberOfBytesToWrite = OutputBufferSize - _stream.Stream->avail_out;
             _outputStream.Write(
                 new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
-            _stream->next_out = _outputBuffer;
-            _stream->avail_out = OutputBufferSize;
+            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
         }
     }
 
@@ -108,9 +106,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             else if (result.Action.TryGetDeflate(out var flushValue))
             {
                 var returnCode = ZLibLowLevelBindings.deflate(
-                        _stream,
+                        _stream.Stream,
                         flushValue.Value)
-                    .GuardAgainstFatalErrors(_stream);
+                    .GuardAgainstFatalErrors(_stream.Stream);
                 _lastDeflateCallResult = new DeflateCallResult(
                     flushValue.Value,
                     returnCode);
@@ -133,15 +131,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         checked
         {
-            _stream->zalloc = null;
-            _stream->zfree = null;
-            _stream->opaque = null;
+            _stream.Stream->zalloc = null;
+            _stream.Stream->zfree = null;
+            _stream.Stream->opaque = null;
             var returnCode = ZLibLowLevelBindings.deflateInit2(
-                    _stream,
+                    _stream.Stream,
                     ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                     ZDeflateCompressionMethod.Z_DEFLATED,
                     ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-                .GuardAgainstFatalErrors(_stream);
+                .GuardAgainstFatalErrors(_stream.Stream);
 
             if (returnCode is not NonFatalReturnCode.Z_OK)
             {
@@ -150,10 +148,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
             }
 
-            _stream->next_in = inputBuffer;
-            _stream->avail_in = (uint)bufferLength;
-            _stream->next_out = _outputBuffer;
-            _stream->avail_out = (uint)OutputBufferSize;
+            _stream.SetInputBuffer(inputBuffer, bufferLength);
+            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
         }
     }
 
@@ -172,12 +168,11 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     protected override void Dispose(bool isDisposing)
     {
-        if (_stream != null)
+        if (!_stream.IsClosed)
         {
             FinishStream();
-            NativeMemory.Free(_stream);
+            _stream.Dispose();
             NativeMemory.Free(_outputBuffer);
-            _stream = null;
         }
 
         base.Dispose(isDisposing);
@@ -222,9 +217,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             else if (result.Action.TryGetDeflate(out var flushValue))
             {
                 var returnCode = ZLibLowLevelBindings.deflate(
-                        _stream,
+                        _stream.Stream,
                         flushValue.Value)
-                    .GuardAgainstFatalErrors(_stream);
+                    .GuardAgainstFatalErrors(_stream.Stream);
                 _lastDeflateCallResult = new DeflateCallResult(
                     flushValue.Value,
                     returnCode);
