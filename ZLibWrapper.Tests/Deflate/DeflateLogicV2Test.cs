@@ -59,4 +59,26 @@ public class DeflateLogicV2Test
 
         action.ShouldThrow<Exception>();
     }
+
+    [TestMethod]
+    public void WhenClosingOkReturnCode_ShouldContinue()
+    {
+        new DeflateLogicV2()
+            .ShouldContinue(
+                DeflateRequestType.Close,
+                NonFatalReturnCode.Z_OK,
+                0)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    public void WhenClosingStreamEndReturnCode_ShouldNotContinue()
+    {
+        new DeflateLogicV2()
+            .ShouldContinue(
+                DeflateRequestType.Close,
+                NonFatalReturnCode.Z_STREAM_END,
+                0)
+            .ShouldBeFalse();
+    }
 }

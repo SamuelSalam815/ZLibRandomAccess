@@ -37,7 +37,16 @@ public struct DeflateLogicV2
                 {
                     throw new Exception();
                 }
+
                 return remainingInputBytes > 0;
+            case DeflateRequestType.Close:
+                if (returnCode is not (NonFatalReturnCode.Z_OK
+                    or NonFatalReturnCode.Z_STREAM_END))
+                {
+                    throw new Exception();
+                }
+
+                return returnCode is NonFatalReturnCode.Z_OK;
             default:
                 throw new NotImplementedException();
         }
