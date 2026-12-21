@@ -1,10 +1,26 @@
-﻿using ZLibBindings.State;
+﻿using System.Runtime.InteropServices;
+using ZLibBindings.State;
 
 namespace ZLibWrapper.Deflate;
 
-unsafe public static class StreamHelper
+public unsafe class ZStreamHandle : SafeHandle
 {
-    public static void ClearInputOutputPointers(z_stream_s* stream)
+    public z_stream_s* Stream => (z_stream_s*)handle;
+    public ZStreamHandle() : base(IntPtr.Zero, true)
+    {
+        handle = (nint)NativeMemory.AllocZeroed((nuint)sizeof(z_stream_s));
+    }
+
+    protected override bool ReleaseHandle()
+    {
+        NativeMemory.Free((void*)handle);
+        SetHandleAsInvalid();
+        return true;
+    }
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    public void ClearInputOutputPointers(z_stream_s* stream)
     {
         stream->next_in = null;
         stream->next_out = null;
@@ -12,7 +28,7 @@ unsafe public static class StreamHelper
         stream->avail_out = 0;
     }
 
-    public static void SetInputBuffer(
+    public void SetInputBuffer(
         z_stream_s* stream,
         byte* input,
         int length)
@@ -24,7 +40,7 @@ unsafe public static class StreamHelper
         }
     }
 
-    public static void SetOutputBuffer(
+    public void SetOutputBuffer(
         z_stream_s* stream,
         byte* output,
         int length)
@@ -35,4 +51,6 @@ unsafe public static class StreamHelper
             stream->avail_out = (uint)length;
         }
     }
+
+
 }
