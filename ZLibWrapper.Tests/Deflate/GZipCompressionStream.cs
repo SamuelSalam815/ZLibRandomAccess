@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
@@ -36,15 +35,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         base(leaveOpen)
     {
         _outputStream = outputStream;
-        _stream = (z_stream_s*)Marshal.AllocHGlobal(sizeof(z_stream_s));
-
-        // Zero-out the newly allocated memory
-        *_stream = new z_stream_s();
-        _outputBuffer = (byte*)Marshal.AllocHGlobal(OutputBufferSize);
-        for (var i = 0; i < outputStream.Length; i++)
-        {
-            _outputBuffer[i] = 0;
-        }
+        _stream = (z_stream_s*)NativeMemory.AllocZeroed((nuint)sizeof(z_stream_s));
+        _outputBuffer = (byte*)NativeMemory.AllocZeroed(OutputBufferSize);
     }
 
     public override void Flush()
@@ -186,8 +178,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (_stream != null)
         {
             FinishStream();
-            Marshal.FreeHGlobal((nint)_stream);
-            Marshal.FreeHGlobal((nint)_outputBuffer);
+            NativeMemory.Free(_stream);
+            NativeMemory.Free(_outputBuffer);
             _stream = null;
         }
 
