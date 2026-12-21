@@ -1,14 +1,11 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
 using ZLibBindings.State;
-using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
 
-namespace ZLibWrapper.Tests.Deflate;
+namespace ZLibWrapper.Deflate;
 
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
