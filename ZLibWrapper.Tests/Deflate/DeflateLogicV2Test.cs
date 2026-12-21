@@ -14,6 +14,15 @@ public class DeflateLogicV2Test
 {
 
     [TestMethod]
+    public void DefaultConstructedInstance_ShouldThrow()
+    {
+        Action action1 = () => new DeflateLogicV2().GetFlushValue();
+        Action action2 = () => new DeflateLogicV2().ShouldContinue(NonFatalReturnCode.Z_OK, 0);
+        action1.ShouldThrow<InvalidOperationException>();
+        action2.ShouldThrow<InvalidOperationException>();
+    }
+
+    [TestMethod]
     [DataRow(DeflateRequestType.Write, ZFlushValue.Z_NO_FLUSH)]
     [DataRow(DeflateRequestType.Close, ZFlushValue.Z_FINISH)]
     public void RequestType_MapsToExpectedFlushValue(DeflateRequestType requestType, ZFlushValue expectedFlushValue)

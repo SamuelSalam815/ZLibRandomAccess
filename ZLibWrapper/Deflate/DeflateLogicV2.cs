@@ -7,7 +7,9 @@ namespace ZLibWrapper.Deflate;
 public enum DeflateRequestType : byte
 {
     Uninitialized,
+
     Write,
+
     Close
 }
 
@@ -19,10 +21,7 @@ public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
         {
             DeflateRequestType.Write => ZFlushValue.Z_NO_FLUSH,
             DeflateRequestType.Close => ZFlushValue.Z_FINISH,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(RequestType),
-                RequestType,
-                null)
+            _ => throw UnhandledRequestTypeException()
         };
     }
 
@@ -48,7 +47,7 @@ public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
 
                 return returnCode is NonFatalReturnCode.Z_OK;
             default:
-                throw new NotImplementedException();
+                throw UnhandledRequestTypeException();
         }
     }
 
@@ -59,12 +58,9 @@ public readonly record struct DeflateLogicV2(DeflateRequestType RequestType)
             $"Unexpectedly encountered return code '{returnCode}' for request type '{RequestType}'!");
     }
 
-    private void GuardAgainstDefaultConstructor()
+    private Exception UnhandledRequestTypeException()
     {
-        if (RequestType == DeflateRequestType.Uninitialized)
-        {
-            throw new Exception(
-                $"Unexpectedly encountered request '{RequestType}' - are you using a default constructed instance?");
-        }
+        return new InvalidOperationException(
+            $"Unexpectedly encountered request '{RequestType}' - are you using a default constructed instance?");
     }
 }
