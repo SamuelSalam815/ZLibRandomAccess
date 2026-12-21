@@ -3,6 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Tests.Deflate;
 
@@ -18,4 +19,28 @@ public class DeflateLogicV2Test
     {
         new DeflateLogicV2().GetFlushValue(requestType).ShouldBe(expectedFlushValue);
     }
+
+    [TestMethod]
+    public void WhenInputIsEmptyAndWriting_ShouldNotContinue()
+    {
+        new DeflateLogicV2()
+            .ShouldContinue(
+                DeflateRequestType.Write,
+                NonFatalReturnCode.Z_OK,
+                0)
+            .ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public void WhenInputIsNonEmptyAndWriting_ShouldContinue()
+    {
+        new DeflateLogicV2()
+            .ShouldContinue(
+                DeflateRequestType.Write,
+                NonFatalReturnCode.Z_OK,
+                3)
+            .ShouldBeTrue();
+    }
+
+
 }

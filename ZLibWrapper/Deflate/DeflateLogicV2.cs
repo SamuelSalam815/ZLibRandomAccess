@@ -6,6 +6,7 @@ namespace ZLibWrapper.Deflate;
 public enum DeflateRequestType : byte
 {
     Write = 0,
+
     Close = 1
 }
 
@@ -17,7 +18,10 @@ public struct DeflateLogicV2
         {
             DeflateRequestType.Write => ZFlushValue.Z_NO_FLUSH,
             DeflateRequestType.Close => ZFlushValue.Z_FINISH,
-            _ => throw new ArgumentOutOfRangeException(nameof(requestType), requestType, null)
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(requestType),
+                requestType,
+                null)
         };
     }
 
@@ -26,6 +30,12 @@ public struct DeflateLogicV2
         NonFatalReturnCode returnCode,
         uint remainingInputBytes)
     {
-        throw new NotImplementedException();
+        switch (requestType)
+        {
+            case DeflateRequestType.Write:
+                return remainingInputBytes > 0;
+            default:
+                throw new NotImplementedException();
+        }
     }
 }
