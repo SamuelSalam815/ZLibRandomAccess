@@ -33,6 +33,10 @@ public struct DeflateLogicV2
         switch (requestType)
         {
             case DeflateRequestType.Write:
+                if (returnCode is not NonFatalReturnCode.Z_OK)
+                {
+                    throw new Exception();
+                }
                 return remainingInputBytes > 0;
             default:
                 throw new NotImplementedException();
