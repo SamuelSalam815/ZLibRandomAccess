@@ -13,7 +13,12 @@ public struct DeflateLogicV2
 {
     public ZFlushValue GetFlushValue(DeflateRequestType requestType)
     {
-        throw new NotImplementedException();
+        return requestType switch
+        {
+            DeflateRequestType.Write => ZFlushValue.Z_NO_FLUSH,
+            DeflateRequestType.Close => ZFlushValue.Z_FINISH,
+            _ => throw new ArgumentOutOfRangeException(nameof(requestType), requestType, null)
+        };
     }
 
     public bool ShouldContinue(
