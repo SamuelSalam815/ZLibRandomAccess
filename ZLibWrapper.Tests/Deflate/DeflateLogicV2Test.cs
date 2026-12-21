@@ -1,4 +1,5 @@
-﻿using JetBrains.Annotations;
+﻿using System;
+using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibBindings.Constants;
@@ -42,5 +43,20 @@ public class DeflateLogicV2Test
             .ShouldBeTrue();
     }
 
+    [TestMethod]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_BUF_ERROR)]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_NEED_DICT)]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_STREAM_END)]
+    [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_BUF_ERROR)]
+    [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_NEED_DICT)]
+    public void UnexpectedReturnCodes_ShouldThrow(DeflateRequestType requestType, NonFatalReturnCode returnCode)
+    {
+        Action action = () => new DeflateLogicV2()
+            .ShouldContinue(
+                requestType,
+                returnCode,
+                0);
 
+        action.ShouldThrow<Exception>();
+    }
 }
