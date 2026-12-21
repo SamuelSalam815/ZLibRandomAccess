@@ -3,6 +3,7 @@ using System.IO.Compression;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
+using ZLibWrapper.Deflate;
 using ZLibWrapper.Tests.Deflate;
 
 namespace ZLibWrapper.Tests.Deflate;
