@@ -1,5 +1,9 @@
 ﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -67,6 +71,26 @@ public unsafe class ZReturnCodeExtensionsTest
         };
 
         action.ShouldNotThrow();
+    }
+
+    public static IEnumerable<object[]> NonOkErrorCodes()
+    {
+        return Enum
+            .GetValues<ZReturnCode>()
+            .Where(value => value != ZReturnCode.Z_OK)
+            .Select(value => new object[] {value});
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(NonOkErrorCodes))]
+    public void AssertIsOk_ThrowsOnNonOkErrorCode(ZReturnCode returnCode)
+    {
+        var action = () =>
+        {
+            returnCode.AssertIsOk();
+        };
+
+        action.ShouldThrow<ZLibException>();
     }
 
     [TestCleanup]
