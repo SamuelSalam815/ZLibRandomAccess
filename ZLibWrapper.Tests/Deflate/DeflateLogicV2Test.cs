@@ -85,4 +85,12 @@ public class DeflateLogicV2Test
                 0)
             .ShouldBeFalse();
     }
+
+    [TestMethod]
+    [DataRow(DeflateRequestType.Close)]
+    [DataRow(DeflateRequestType.Write)]
+    public void OnFirstCallShouldContinue_ShouldReturnTrue(DeflateRequestType requestType)
+    {
+        new DeflateLogicV2(requestType).ShouldContinue(null, 0).ShouldBeTrue();
+    }
 }
