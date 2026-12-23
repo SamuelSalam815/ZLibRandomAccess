@@ -9,17 +9,17 @@ namespace ZLibWrapper.Deflate;
 
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
-    private ZStreamHandle _stream = new();
+    private readonly ZStreamHandle _stream = new();
 
-    private Crc32 _crc = new();
+    private readonly Crc32 _crc = new();
 
-    private byte[] _outputBuf = GC.AllocateArray<byte>(1024, true);
+    private readonly byte[] _outputBuffer = GC.AllocateArray<byte>(1024, true);
 
-    private byte* _outputBufPtr
+    private byte* OutputBufferPtr
     {
         get
         {
-            fixed (byte* result = _outputBuf)
+            fixed (byte* result = _outputBuffer)
             {
                 // this only makes sense because the output buffer is allocated as a pinned array
                 return result;
@@ -33,21 +33,27 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         base(leaveOpen)
     {
         _outputStream = outputStream;
-        Init();
+        _stream.Stream->zalloc = null;
+        _stream.Stream->zfree = null;
+        _stream.Stream->opaque = null;
+        var returnCode = ZLibLowLevelBindings.deflateInit2(
+                _stream.Stream,
+                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
+                ZDeflateCompressionMethod.Z_DEFLATED,
+                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
+            .GuardAgainstFatalErrors(_stream.Stream);
+
+        if (returnCode is not NonFatalReturnCode.Z_OK)
+        {
+            // todo: use a more speific exception type
+            throw new Exception(
+                $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
+        }
     }
 
     public override void Flush()
     {
-        checked
-        {
-            var bytesWritten =
-                (int)(_outputBuf.Length - _stream.Stream->avail_out);
-            _outputStream.Write(
-                _outputBuf,
-                0,
-                bytesWritten);
-            _stream.SetOutputBuffer(_outputBufPtr, _outputBuf.Length);
-        }
+        _outputStream.Flush();
     }
 
     public override int Read(byte[] buffer, int offset, int count)
@@ -80,16 +86,20 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         DeflateRequestType requestType)
     {
         var logic = new DeflateLogicV2(requestType);
-        Flush();
         _stream.SetInputBuffer(inputBuffer, inputBufferSize);
         NonFatalReturnCode? lastReturnCode = null;
         while (logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in))
         {
+            _stream.SetOutputBuffer(OutputBufferPtr, _outputBuffer.Length);
             var flushValue = logic.GetFlushValue();
             lastReturnCode = ZLibLowLevelBindings
                 .deflate(_stream.Stream, flushValue)
                 .GuardAgainstFatalErrors(_stream.Stream);
-            Flush();
+            checked
+            {
+                var numberOfBytesWritten = (int)(_outputBuffer.Length - _stream.Stream->avail_out);
+                _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
+            }
         }
         AssertCrcMatches();
     }
@@ -101,26 +111,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (zlibCrc != currentCrc)
         {
             throw new Exception();
-        }
-    }
-
-    private void Init()
-    {
-        _stream.Stream->zalloc = null;
-        _stream.Stream->zfree = null;
-        _stream.Stream->opaque = null;
-        var returnCode = ZLibLowLevelBindings.deflateInit2(
-                _stream.Stream,
-                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
-                ZDeflateCompressionMethod.Z_DEFLATED,
-                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-            .GuardAgainstFatalErrors(_stream.Stream);
-
-        if (returnCode is not NonFatalReturnCode.Z_OK)
-        {
-            // todo: use a more speific exception type
-            throw new Exception(
-                $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
         }
     }
 
