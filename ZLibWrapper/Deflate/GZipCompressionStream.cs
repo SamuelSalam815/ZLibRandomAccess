@@ -9,10 +9,6 @@ namespace ZLibWrapper.Deflate;
 
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
-    private DeflateLogic _logic;
-
-    private DeflateCallResult? _lastDeflateCallResult = null;
-
     private ZStreamHandle _stream = new();
 
     private Crc32 _crc = new();
@@ -35,13 +31,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         _outputStream = outputStream;
         _outputBuffer = (byte*)NativeMemory.AllocZeroed(OutputBufferSize);
+        Init();
     }
 
     public override void Flush()
     {
         checked
         {
-            var numberOfBytesToWrite = OutputBufferSize - _stream.Stream->avail_out;
+            var numberOfBytesToWrite =
+                OutputBufferSize - _stream.Stream->avail_out;
             _outputStream.Write(
                 new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
             _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
@@ -68,67 +66,32 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         _crc.Append(buffer.AsSpan(offset, count));
         fixed (byte* bufferPtr = buffer)
         {
-            WriteFromInputPointer(bufferPtr + offset, count);
+            Pump(bufferPtr + offset, count, DeflateRequestType.Write);
         }
     }
 
-    private void WriteFromInputPointer(byte* inputBuffer, int bufferLength)
+    private void Pump(
+        byte* inputBuffer,
+        int inputBufferSize,
+        DeflateRequestType requestType)
     {
-        var breakLoopGracefully = false;
-        int iterations;
-        for (iterations = 0;
-             iterations < 10_000 && !breakLoopGracefully;
-             iterations++)
+        var logic = new DeflateLogicV2(requestType);
+        _stream.SetInputBuffer(inputBuffer, inputBufferSize);
+        _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
+        for (NonFatalReturnCode? lastReturnCode = null;
+             logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in);
+             lastReturnCode = ZLibLowLevelBindings
+                 .deflate(_stream.Stream, logic.GetFlushValue())
+                 .GuardAgainstFatalErrors(_stream.Stream))
         {
-            var result = _logic.Decide(
-                _lastDeflateCallResult,
-                StreamView,
-                false);
-            _logic = result.NewLogic;
-
-            if (result.Action.TryGetBookKeeping(out var bookKeeping))
-            {
-                switch (bookKeeping)
-                {
-                    case BookKeepingAction.Initialize:
-                        ExecuteInitialize(inputBuffer, bufferLength);
-                        continue;
-                    case BookKeepingAction.MakeRoomInInputBuffer:
-                        // we're only provided one input buffer, and have
-                        // already read it, so we can only stop.
-                        breakLoopGracefully = true;
-                        AssertCrcMatches();
-                        continue;
-                    case BookKeepingAction.MakeRoomInOutputBuffer:
-                        Flush();
-                        break;
-                    default:
-                        throw new Exception(
-                            $"Encountered unhandled book keeping action '{bookKeeping}'.");
-                }
-            }
-            else if (result.Action.TryGetDeflate(out var flushValue))
-            {
-                var returnCode = ZLibLowLevelBindings.deflate(
-                        _stream.Stream,
-                        flushValue.Value)
-                    .GuardAgainstFatalErrors(_stream.Stream);
-                _lastDeflateCallResult = new DeflateCallResult(
-                    flushValue.Value,
-                    returnCode);
-            }
-            else
-            {
-                throw new UnreachableException(
-                    "This should never be reached when all types of actions are handled exhaustively.");
-            }
+            _outputStream.Write(
+                new Span<byte>(
+                    _outputBuffer,
+                    (int)(OutputBufferSize - _stream.Stream->avail_out)));
+            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
         }
 
-        if (!breakLoopGracefully)
-        {
-            throw new UnreachableException(
-                $"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
-        }
+        AssertCrcMatches();
     }
 
     private void AssertCrcMatches()
@@ -141,37 +104,29 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
     }
 
-    private void ExecuteInitialize(byte* inputBuffer, int bufferLength)
+    private void Init()
     {
-        checked
+        _stream.Stream->zalloc = null;
+        _stream.Stream->zfree = null;
+        _stream.Stream->opaque = null;
+        var returnCode = ZLibLowLevelBindings.deflateInit2(
+                _stream.Stream,
+                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
+                ZDeflateCompressionMethod.Z_DEFLATED,
+                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
+            .GuardAgainstFatalErrors(_stream.Stream);
+
+        if (returnCode is not NonFatalReturnCode.Z_OK)
         {
-            _stream.Stream->zalloc = null;
-            _stream.Stream->zfree = null;
-            _stream.Stream->opaque = null;
-            var returnCode = ZLibLowLevelBindings.deflateInit2(
-                    _stream.Stream,
-                    ZCompressionLevel.Z_DEFAULT_COMPRESSION,
-                    ZDeflateCompressionMethod.Z_DEFLATED,
-                    ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-                .GuardAgainstFatalErrors(_stream.Stream);
-
-            if (returnCode is not NonFatalReturnCode.Z_OK)
-            {
-                // todo: use a more speific exception type
-                throw new Exception(
-                    $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
-            }
-
-            _stream.SetInputBuffer(inputBuffer, bufferLength);
-            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
+            // todo: use a more speific exception type
+            throw new Exception(
+                $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
         }
     }
 
     public override bool CanRead { get; } = false;
     public override bool CanSeek { get; } = false;
-    public override bool CanWrite =>
-        _logic.State is not (DeflateLogicState.Finished
-            or DeflateLogicState.Finishing);
+    public override bool CanWrite => !_stream.IsClosed;
     public override long Length { get; }
     public override long Position { get; set; }
 
@@ -184,71 +139,11 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         if (!_stream.IsClosed)
         {
-            FinishStream();
+            Pump(null, 0, DeflateRequestType.Close);
             _stream.Dispose();
             NativeMemory.Free(_outputBuffer);
         }
 
         base.Dispose(isDisposing);
-    }
-
-    private void FinishStream()
-    {
-        var breakLoopGracefully = false;
-        int iterations;
-        for (iterations = 0;
-             iterations < 10_000 && !breakLoopGracefully;
-             iterations++)
-        {
-            var result = _logic.Decide(
-                _lastDeflateCallResult,
-                StreamView,
-                true);
-            _logic = result.NewLogic;
-
-            if (result.Action.TryGetBookKeeping(out var bookKeeping))
-            {
-                switch (bookKeeping)
-                {
-                    case BookKeepingAction.Initialize:
-                        ExecuteInitialize(null, 0);
-                        continue;
-                    case BookKeepingAction.MakeRoomInInputBuffer:
-                        // todo error message, this should be impossible
-                        throw new Exception();
-                    case BookKeepingAction.MakeRoomInOutputBuffer:
-                        Flush();
-                        break;
-                    case BookKeepingAction.Complete:
-                        Flush();
-                        breakLoopGracefully = true;
-                        continue;
-                    default:
-                        throw new Exception(
-                            $"Encountered unhandled book keeping action '{bookKeeping}'.");
-                }
-            }
-            else if (result.Action.TryGetDeflate(out var flushValue))
-            {
-                var returnCode = ZLibLowLevelBindings.deflate(
-                        _stream.Stream,
-                        flushValue.Value)
-                    .GuardAgainstFatalErrors(_stream.Stream);
-                _lastDeflateCallResult = new DeflateCallResult(
-                    flushValue.Value,
-                    returnCode);
-            }
-            else
-            {
-                throw new UnreachableException(
-                    "This should never be reached when all types of actions are handled exhaustively.");
-            }
-        }
-
-        if (!breakLoopGracefully)
-        {
-            throw new UnreachableException(
-                $"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
-        }
     }
 }
