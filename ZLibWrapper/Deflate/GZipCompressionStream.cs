@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
@@ -14,6 +15,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     private DeflateCallResult? _lastDeflateCallResult = null;
 
     private ZStreamHandle _stream = new();
+
+    private Crc32 _crc = new();
 
     private const int OutputBufferSize = 1024;
 
@@ -63,9 +66,10 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
+        _crc.Append(buffer.AsSpan(offset, count));
         fixed (byte* bufferPtr = buffer)
         {
-            WriteFromInputPointer(bufferPtr, count);
+            WriteFromInputPointer(bufferPtr + offset, count);
         }
     }
 
@@ -94,6 +98,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                         // we're only provided one input buffer, and have
                         // already read it, so we can only stop.
                         breakLoopGracefully = true;
+                        AssertCrcMatches();
                         continue;
                     case BookKeepingAction.MakeRoomInOutputBuffer:
                         Flush();
@@ -124,6 +129,16 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         {
             throw new UnreachableException(
                 $"Failed to terminate loop gracefully after {iterations} iterations, this may indicate an infinite loop.");
+        }
+    }
+
+    private void AssertCrcMatches()
+    {
+        var zlibCrc = _stream.Stream->adler;
+        var currentCrc = _crc.GetCurrentHashAsUInt32();
+        if (zlibCrc != currentCrc)
+        {
+            throw new Exception();
         }
     }
 

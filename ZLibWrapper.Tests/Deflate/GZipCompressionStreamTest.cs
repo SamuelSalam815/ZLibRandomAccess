@@ -12,6 +12,20 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(GZipCompressionStream))]
 public class GZipCompressionStreamTest
 {
+    [TestMethod]
+    public void InitializeThenClose()
+    {
+        var action = () =>
+        {
+            var outputStream = new MemoryStream();
+            using (new StreamWriter(
+                       new GZipCompressionStream(outputStream, true)))
+            {
+            }
+        };
+
+        action.ShouldNotThrow();
+    }
 
     [TestMethod]
     public void RoundTripTest()
