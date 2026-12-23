@@ -80,17 +80,17 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         DeflateRequestType requestType)
     {
         var logic = new DeflateLogicV2(requestType);
+        Flush();
         _stream.SetInputBuffer(inputBuffer, inputBufferSize);
-        _stream.SetOutputBuffer(_outputBufPtr, _outputBuf.Length);
-        for (NonFatalReturnCode? lastReturnCode = null;
-             logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in);
-             lastReturnCode = ZLibLowLevelBindings
-                 .deflate(_stream.Stream, logic.GetFlushValue())
-                 .GuardAgainstFatalErrors(_stream.Stream))
+        NonFatalReturnCode? lastReturnCode = null;
+        while (logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in))
         {
+            var flushValue = logic.GetFlushValue();
+            lastReturnCode = ZLibLowLevelBindings
+                .deflate(_stream.Stream, flushValue)
+                .GuardAgainstFatalErrors(_stream.Stream);
             Flush();
         }
-
         AssertCrcMatches();
     }
 
