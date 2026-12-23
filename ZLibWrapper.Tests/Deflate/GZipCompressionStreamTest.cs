@@ -16,16 +16,17 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void InitializeThenClose()
     {
-        var action = () =>
+        var outputStream = new MemoryStream();
+        using (new StreamWriter(
+                   new GZipCompressionStream(outputStream, true)))
         {
-            var outputStream = new MemoryStream();
-            using (new StreamWriter(
-                       new GZipCompressionStream(outputStream, true)))
-            {
-            }
-        };
-
-        action.ShouldNotThrow();
+        }
+        outputStream.Seek(0, SeekOrigin.Begin);
+        using (var reader = new StreamReader(
+                   new GZipStream(outputStream, CompressionMode.Decompress)))
+        {
+            reader.ReadToEnd().ShouldBeEmpty();
+        }
     }
 
     [TestMethod]
