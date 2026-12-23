@@ -7,7 +7,12 @@ public static unsafe class ZReturnCodeExtensions
 {
     public static void AssertIsOk(this ZReturnCode returnCode)
     {
+        if (returnCode is ZReturnCode.Z_OK)
+        {
+            return;
+        }
 
+        throw new ZLibException(null, returnCode);
     }
     public static NonFatalReturnCode GuardAgainstFatalErrors(
         this ZReturnCode returnCode,
