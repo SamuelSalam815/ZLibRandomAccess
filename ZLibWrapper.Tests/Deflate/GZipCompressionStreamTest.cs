@@ -34,11 +34,15 @@ public class GZipCompressionStreamTest
     {
         var crashTest = Path.Combine(AppContext.BaseDirectory, "ZLibWrapper.CrashTests.dll");
         var process = Process.Start(
+            new ProcessStartInfo(
             "dotnet",
-            [crashTest, "WritingPastTheEndOfTheInputBuffer_ThrowsException"]);
-
+            [crashTest, "WritingPastTheEndOfTheInputBuffer_ThrowsException"])
+            {
+                RedirectStandardError =  true,
+            });
+        process.ShouldNotBeNull();
         process.WaitForExit();
-        process.ExitCode.ShouldBe(0);
+        process.ExitCode.ShouldBe(0, $"StandardError: {process.StandardError.ReadToEnd()}");
     }
 
     [TestMethod]
