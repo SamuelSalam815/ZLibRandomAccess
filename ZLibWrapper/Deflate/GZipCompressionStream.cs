@@ -1,7 +1,4 @@
-﻿using System.Diagnostics;
-using System.IO.Hashing;
-using System.Runtime.InteropServices;
-using ZLibBindings;
+﻿using ZLibBindings;
 using ZLibBindings.Constants;
 using ZLibWrapper.Extensions;
 
@@ -10,8 +7,6 @@ namespace ZLibWrapper.Deflate;
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
     private readonly ZStreamHandle _stream = new();
-
-    private readonly Crc32 _crc = new();
 
     private readonly byte[] _outputBuffer = GC.AllocateArray<byte>(1024, true);
 
@@ -73,7 +68,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        _crc.Append(buffer.AsSpan(offset, count));
         fixed (byte* bufferPtr = buffer)
         {
             Pump(bufferPtr + offset, count, DeflateRequestType.Write);
@@ -101,17 +95,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                 _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
             }
         }
-        AssertCrcMatches();
-    }
-
-    private void AssertCrcMatches()
-    {
-        var zlibCrc = _stream.Stream->adler;
-        var currentCrc = _crc.GetCurrentHashAsUInt32();
-        if (zlibCrc != currentCrc)
-        {
-            throw new Exception();
-        }
     }
 
     public override bool CanRead { get; } = false;
@@ -130,6 +113,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         if (!_stream.IsClosed)
         {
             Pump(null, 0, DeflateRequestType.Close);
+            ZLibLowLevelBindings.deflateEnd(_stream.Stream);
             _stream.Dispose();
         }
 
