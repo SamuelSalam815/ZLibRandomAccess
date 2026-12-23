@@ -58,6 +58,17 @@ public unsafe class ZReturnCodeExtensionsTest
         returnCode.GuardAgainstFatalErrors(&state).ShouldBe((NonFatalReturnCode)returnCode);
     }
 
+    [TestMethod]
+    public void AssertIsOk_DoesNotThrowOnOkErrorCode()
+    {
+        var action = () =>
+        {
+            ZReturnCode.Z_OK.AssertIsOk();
+        };
+
+        action.ShouldNotThrow();
+    }
+
     [TestCleanup]
     public void CleanUp()
     {
