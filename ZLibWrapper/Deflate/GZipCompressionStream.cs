@@ -13,16 +13,19 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private Crc32 _crc = new();
 
-    private const int OutputBufferSize = 1024;
+    private byte[] _outputBuf = GC.AllocateArray<byte>(1024, true);
 
-    private readonly byte* _outputBuffer;
-
-    private Span<byte> OutputBuffer =>
-        new Span<byte>(_outputBuffer, OutputBufferSize);
-
-    private DeflateStreamView StreamView => new(
-        _stream.Stream->avail_in,
-        _stream.Stream->avail_out);
+    private byte* _outputBufPtr
+    {
+        get
+        {
+            fixed (byte* result = _outputBuf)
+            {
+                // this only makes sense because the output buffer is allocated as a pinned array
+                return result;
+            }
+        }
+    }
 
     private readonly Stream _outputStream;
 
@@ -30,7 +33,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         base(leaveOpen)
     {
         _outputStream = outputStream;
-        _outputBuffer = (byte*)NativeMemory.AllocZeroed(OutputBufferSize);
         Init();
     }
 
@@ -38,11 +40,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         checked
         {
-            var numberOfBytesToWrite =
-                OutputBufferSize - _stream.Stream->avail_out;
+            var bytesWritten =
+                (int)(_outputBuf.Length - _stream.Stream->avail_out);
             _outputStream.Write(
-                new Span<byte>(_outputBuffer, (int)numberOfBytesToWrite));
-            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
+                _outputBuf,
+                0,
+                bytesWritten);
+            _stream.SetOutputBuffer(_outputBufPtr, _outputBuf.Length);
         }
     }
 
@@ -77,18 +81,14 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         var logic = new DeflateLogicV2(requestType);
         _stream.SetInputBuffer(inputBuffer, inputBufferSize);
-        _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
+        _stream.SetOutputBuffer(_outputBufPtr, _outputBuf.Length);
         for (NonFatalReturnCode? lastReturnCode = null;
              logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in);
              lastReturnCode = ZLibLowLevelBindings
                  .deflate(_stream.Stream, logic.GetFlushValue())
                  .GuardAgainstFatalErrors(_stream.Stream))
         {
-            _outputStream.Write(
-                new Span<byte>(
-                    _outputBuffer,
-                    (int)(OutputBufferSize - _stream.Stream->avail_out)));
-            _stream.SetOutputBuffer(_outputBuffer, OutputBufferSize);
+            Flush();
         }
 
         AssertCrcMatches();
@@ -141,7 +141,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         {
             Pump(null, 0, DeflateRequestType.Close);
             _stream.Dispose();
-            NativeMemory.Free(_outputBuffer);
         }
 
         base.Dispose(isDisposing);
