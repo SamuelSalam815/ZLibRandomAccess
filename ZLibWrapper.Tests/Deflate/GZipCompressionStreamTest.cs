@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.IO.Compression;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -28,12 +29,26 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
+    public void WritingPastTheEndOfTheInputBuffer_ThrowsException()
+    {
+        var action = () =>
+        {
+            var outputStream = new MemoryStream();
+            using var writer = new GZipCompressionStream(outputStream, true);
+            writer.Write([], 1, 1);
+        };
+
+        action.ShouldThrow<ArgumentOutOfRangeException>();
+    }
+
+    [TestMethod]
     public void RoundTripTest()
     {
         const string expectedText = "Hello, World";
 
         var compressedText = new MemoryStream();
-        using (var writer = new StreamWriter(new GZipCompressionStream(compressedText, true)))
+        using (var writer = new StreamWriter(
+                   new GZipCompressionStream(compressedText, true)))
         {
             writer.Write(expectedText);
         }
