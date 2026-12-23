@@ -1,11 +1,11 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
-using ZLibWrapper.Tests.Deflate;
 
 namespace ZLibWrapper.Tests.Deflate;
 
@@ -32,14 +32,13 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void WritingPastTheEndOfTheInputBuffer_ThrowsException()
     {
-        var action = () =>
-        {
-            var outputStream = new MemoryStream();
-            using var writer = new GZipCompressionStream(outputStream, true);
-            writer.Write([], 1, 1);
-        };
+        var crashTest = Path.Combine(AppContext.BaseDirectory, "ZLibWrapper.CrashTests.dll");
+        var process = Process.Start(
+            "dotnet",
+            [crashTest, "WritingPastTheEndOfTheInputBuffer_ThrowsException"]);
 
-        action.ShouldThrow<ArgumentOutOfRangeException>();
+        process.WaitForExit();
+        process.ExitCode.ShouldBe(0);
     }
 
     [TestMethod]
