@@ -3,7 +3,6 @@ using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using ZLibBindings;
 using ZLibBindings.Constants;
-using ZLibBindings.State;
 using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Deflate;
