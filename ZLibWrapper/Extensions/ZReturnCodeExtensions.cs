@@ -5,6 +5,10 @@ namespace ZLibWrapper.Extensions;
 
 public static unsafe class ZReturnCodeExtensions
 {
+    public static void AssertIsOk(this ZReturnCode returnCode)
+    {
+
+    }
     public static NonFatalReturnCode GuardAgainstFatalErrors(
         this ZReturnCode returnCode,
         z_stream_s* streamState
