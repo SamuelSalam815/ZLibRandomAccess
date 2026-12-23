@@ -68,13 +68,10 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        // TODO: this serves as a range check, but this is a bit hacky
-        _ = buffer.AsSpan(offset, count);
-        // NOT fixing the span because I do not know whether fixing the span
-        // would actually prevent the backing array from being moved
-        fixed (byte* bufferPtr = buffer)
+        var span = buffer.AsSpan(offset, count);
+        fixed (byte* bufferPtr = span)
         {
-            Pump(bufferPtr + offset, count, DeflateRequestType.Write);
+            Pump(bufferPtr, span.Length, DeflateRequestType.Write);
         }
     }
 
