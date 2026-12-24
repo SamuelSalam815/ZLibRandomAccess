@@ -28,22 +28,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         base(leaveOpen)
     {
         _outputStream = outputStream;
-        _stream.Stream->zalloc = null;
-        _stream.Stream->zfree = null;
-        _stream.Stream->opaque = null;
-        var returnCode = ZLibLowLevelBindings.deflateInit2(
+        ZLibLowLevelBindings.deflateInit2(
                 _stream.Stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
                 ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-            .GuardAgainstFatalErrors(_stream.Stream);
-
-        if (returnCode is not NonFatalReturnCode.Z_OK)
-        {
-            // todo: use a more speific exception type
-            throw new Exception(
-                $"Expected return code '{NonFatalReturnCode.Z_OK}' after initialization but got '{returnCode}' instead!");
-        }
+            .AssertIsOk();
     }
 
     public override void Flush()
@@ -98,10 +88,10 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
     }
 
-    public override bool CanRead { get; } = false;
-    public override bool CanSeek { get; } = false;
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
     public override bool CanWrite => !_stream.IsClosed;
-    public override long Length { get; }
+    public override long Length => _outputStream.Length;
     public override long Position { get; set; }
 
     protected override void OnDisposeAndNotLeavingOpen()
