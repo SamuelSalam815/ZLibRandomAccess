@@ -57,7 +57,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         int inputBufferSize,
         DeflateRequestType requestType)
     {
-        var logic = new DeflateLogicV2(requestType);
+        var logic = new DeflateLogic(requestType);
         _stream.SetInputBuffer(inputBuffer, inputBufferSize);
         NonFatalReturnCode? lastReturnCode = null;
         fixed (byte* outputBufferPtr = _outputBuffer)
