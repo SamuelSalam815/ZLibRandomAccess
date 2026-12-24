@@ -10,18 +10,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly byte[] _outputBuffer = GC.AllocateArray<byte>(1024, true);
 
-    private byte* OutputBufferPtr
-    {
-        get
-        {
-            fixed (byte* result = _outputBuffer)
-            {
-                // this only makes sense because the output buffer is allocated as a pinned array
-                return result;
-            }
-        }
-    }
-
     private readonly Stream _outputStream;
 
     public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) :
@@ -73,17 +61,23 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         var logic = new DeflateLogicV2(requestType);
         _stream.SetInputBuffer(inputBuffer, inputBufferSize);
         NonFatalReturnCode? lastReturnCode = null;
-        while (logic.ShouldContinue(lastReturnCode, _stream.Stream->avail_in))
+        fixed (byte* outputBufferPtr = _outputBuffer)
         {
-            _stream.SetOutputBuffer(OutputBufferPtr, _outputBuffer.Length);
-            var flushValue = logic.GetFlushValue();
-            lastReturnCode = ZLibLowLevelBindings
-                .deflate(_stream.Stream, flushValue)
-                .GuardAgainstFatalErrors(_stream.Stream);
-            checked
+            while (logic.ShouldContinue(
+                       lastReturnCode,
+                       _stream.Stream->avail_in))
             {
-                var numberOfBytesWritten = (int)(_outputBuffer.Length - _stream.Stream->avail_out);
-                _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
+                _stream.SetOutputBuffer(outputBufferPtr, _outputBuffer.Length);
+                var flushValue = logic.GetFlushValue();
+                lastReturnCode = ZLibLowLevelBindings
+                    .deflate(_stream.Stream, flushValue)
+                    .GuardAgainstFatalErrors(_stream.Stream);
+                checked
+                {
+                    var numberOfBytesWritten = (int)(_outputBuffer.Length -
+                        _stream.Stream->avail_out);
+                    _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
+                }
             }
         }
     }
