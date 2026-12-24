@@ -1,7 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -15,232 +12,85 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(DeflateLogic))]
 public class DeflateLogicTest
 {
-    [TestClass]
-    public class WhenUninitialized
+
+    [TestMethod]
+    public void DefaultConstructedInstance_ShouldThrow()
     {
-        [TestMethod]
-        public void UninitializedState_DecidesToInitialize()
-        {
-            new DeflateLogic().Decide(null, new DeflateStreamView(), false)
-                .Action.ShouldBe(DeflateAction.Initialize);
-        }
-
-        [TestMethod]
-        public void
-            DecidingWhileUninitialized_ShouldTransitionToCompressingState()
-        {
-            new DeflateLogic().Decide(null, new DeflateStreamView(), false)
-                .NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
-        }
-    }
-
-    [TestClass]
-    public class WhenCompressing
-    {
-        [TestMethod]
-        public void
-            DecompressingWithoutInputSpace_ShouldRequestMoreOutputSpace()
-        {
-            new DeflateLogic(DeflateLogicState.Compressing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_NO_FLUSH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(0, 1),
-                    false)
-                .Action
-                .ShouldBe(DeflateAction.MakeRoomInInputBuffer);
-        }
-
-        [TestMethod]
-        public void
-            DecompressingWithoutOutputSpace_ShouldRequestMoreOutputSpace()
-        {
-            new DeflateLogic(DeflateLogicState.Compressing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_NO_FLUSH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(),
-                    false)
-                .Action
-                .ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
-        }
-
-        [TestMethod]
-        public void
-            DecompressingWithEnoughOutputSpace_ShouldRequestCallToDeflate()
-        {
-            new DeflateLogic(DeflateLogicState.Compressing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_NO_FLUSH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(1, 1),
-                    false)
-                .Action
-                .ShouldBe(DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
-        }
-
-        [TestMethod]
-        public void
-            DecidingWhenReachingEndOfInputAndCompressing_TransitionsToFinishingState()
-        {
-            var result = new DeflateLogic(DeflateLogicState.Compressing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_NO_FLUSH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(10, 10),
-                    true);
-
-            result.Action.ShouldBe(
-                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-        }
-
-        [TestMethod]
-        public void
-            WhenDecidingInCompressingStateWithoutPreviousDeflateReturnValue_ThenDecisionIsToCallDeflate()
-        {
-            var result = new DeflateLogic(DeflateLogicState.Compressing)
-                .Decide(
-                    null,
-                    new DeflateStreamView(10, 12),
-                    false);
-
-            result.NewLogic.State.ShouldBe(DeflateLogicState.Compressing);
-            result.Action.ShouldBe(
-                DeflateAction.CallDeflate(ZFlushValue.Z_NO_FLUSH));
-        }
-    }
-
-    [TestClass]
-    public class WhenFinishing
-    {
-        [TestMethod]
-        public void
-            DecidingWhileFinishingAndNoOutputSpace_RequestsMoreOutputSpace()
-        {
-            var result = new DeflateLogic(DeflateLogicState.Finishing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_FINISH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(),
-                    true);
-
-            result.Action.ShouldBe(DeflateAction.MakeRoomInOutputBuffer);
-            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-        }
-
-        [TestMethod]
-        public void StreamEndReturnCode_ShouldTransitionToFinishedState()
-        {
-            new DeflateLogic(DeflateLogicState.Finishing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_FINISH,
-                        NonFatalReturnCode.Z_STREAM_END),
-                    new DeflateStreamView(0, 12),
-                    true)
-                .NewLogic.State.ShouldBe(DeflateLogicState.Finished);
-        }
-
-        [TestMethod]
-        public void NotUsingZFinishWhenFinishingStream_ShouldThrow()
-        {
-            Func<object> action = () =>
-                new DeflateLogic(DeflateLogicState.Finishing)
-                    .Decide(
-                        new DeflateCallResult(
-                            ZFlushValue.Z_NO_FLUSH,
-                            NonFatalReturnCode.Z_OK),
-                        new DeflateStreamView(),
-                        false);
-
-            action.ShouldThrow<ArgumentException>();
-        }
-
-        [TestMethod]
-        public void DecidingWhenStreamIsFinished_ShouldThrow()
-        {
-            Func<object> action = () =>
-                new DeflateLogic(DeflateLogicState.Finished)
-                    .Decide(
-                        new DeflateCallResult(),
-                        new DeflateStreamView(),
-                        false);
-
-            action.ShouldThrow<InvalidOperationException>();
-        }
-
-        [TestMethod]
-        public void DecidingWhenStreamIsFinishing_ContinuesWhileReturnCodeIsOk()
-        {
-            var result = new DeflateLogic(DeflateLogicState.Finishing)
-                .Decide(
-                    new DeflateCallResult(
-                        ZFlushValue.Z_FINISH,
-                        NonFatalReturnCode.Z_OK),
-                    new DeflateStreamView(0, 12),
-                    true);
-
-            result.NewLogic.State.ShouldBe(DeflateLogicState.Finishing);
-            result.Action.ShouldBe(
-                DeflateAction.CallDeflate(ZFlushValue.Z_FINISH));
-        }
-    }
-
-    [TestClass]
-    public class WhenFinished
-    {
-        [TestMethod]
-        public void TestTest()
-        {
-        }
-    }
-
-    public static IEnumerable<object[]> AllDeflateLogicStates()
-    {
-        return Enum.GetValues<DeflateLogicState>()
-            .Select(state => new object[] { state });
-    }
-
-    public static IEnumerable<object[]> AllInitializedDeflateLogicStates()
-    {
-        return Enum.GetValues<DeflateLogicState>()
-            .Where(state => state != DeflateLogicState.Uninitialized)
-            .Select(state => new object[] { state });
+        Action action1 = () => new DeflateLogic().GetFlushValue();
+        Action action2 = () => new DeflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 0);
+        action1.ShouldThrow<InvalidOperationException>();
+        action2.ShouldThrow<InvalidOperationException>();
     }
 
     [TestMethod]
-    [DynamicData(nameof(AllDeflateLogicStates))]
-    public void ReceivingNeedDictionaryReturnCode_ThrowsException(
-        DeflateLogicState state)
+    [DataRow(DeflateRequestType.Write, ZFlushValue.Z_NO_FLUSH)]
+    [DataRow(DeflateRequestType.Close, ZFlushValue.Z_FINISH)]
+    public void RequestType_MapsToExpectedFlushValue(DeflateRequestType requestType, ZFlushValue expectedFlushValue)
     {
-        Func<object> action = () => new DeflateLogic(state).Decide(
-            new DeflateCallResult(
-                ZFlushValue.Z_NO_FLUSH,
-                NonFatalReturnCode.Z_NEED_DICT),
-            new DeflateStreamView(0, 1),
-            false);
-        action.ShouldThrow<UnreachableException>();
+        new DeflateLogic(requestType).GetFlushValue().ShouldBe(expectedFlushValue);
     }
 
     [TestMethod]
-    [DynamicData(nameof(AllInitializedDeflateLogicStates))]
-    public void ReceivingBufferErrorReturnCodeInInitializedStates_ShouldThrow(
-        DeflateLogicState state)
+    public void WhenInputIsEmptyAndWriting_ShouldNotContinue()
     {
-        Func<object> action = () => new DeflateLogic(state)
-            .Decide(
-                new DeflateCallResult(
-                    ZFlushValue.Z_NO_FLUSH,
-                    NonFatalReturnCode.Z_BUF_ERROR),
-                new DeflateStreamView(),
-                false);
+        new DeflateLogic(DeflateRequestType.Write)
+            .ShouldContinue(
+                NonFatalReturnCode.Z_OK,
+                0)
+            .ShouldBeFalse();
+    }
 
-        action.ShouldThrow<UnreachableException>();
+    [TestMethod]
+    public void WhenInputIsNonEmptyAndWriting_ShouldContinue()
+    {
+        new DeflateLogic(DeflateRequestType.Write)
+            .ShouldContinue(
+                NonFatalReturnCode.Z_OK,
+                3)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_BUF_ERROR)]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_NEED_DICT)]
+    [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_STREAM_END)]
+    [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_BUF_ERROR)]
+    [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_NEED_DICT)]
+    public void UnexpectedReturnCodes_ShouldThrow(DeflateRequestType requestType, NonFatalReturnCode returnCode)
+    {
+        Action action = () => new DeflateLogic(requestType)
+            .ShouldContinue(
+                returnCode,
+                0);
+
+        action.ShouldThrow<Exception>();
+    }
+
+    [TestMethod]
+    public void WhenClosingOkReturnCode_ShouldContinue()
+    {
+        new DeflateLogic(DeflateRequestType.Close)
+            .ShouldContinue(
+                NonFatalReturnCode.Z_OK,
+                0)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    public void WhenClosingStreamEndReturnCode_ShouldNotContinue()
+    {
+        new DeflateLogic(DeflateRequestType.Close)
+            .ShouldContinue(
+                NonFatalReturnCode.Z_STREAM_END,
+                0)
+            .ShouldBeFalse();
+    }
+
+    [TestMethod]
+    [DataRow(DeflateRequestType.Close)]
+    [DataRow(DeflateRequestType.Write)]
+    public void OnFirstCallShouldContinue_ShouldReturnTrue(DeflateRequestType requestType)
+    {
+        new DeflateLogic(requestType).ShouldContinue(null, 0).ShouldBeTrue();
     }
 }
