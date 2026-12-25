@@ -1,7 +1,7 @@
 ﻿using System.Runtime.InteropServices;
 using ZLibBindings.State;
 
-namespace ZLibWrapper.Deflate;
+namespace ZLibWrapper;
 
 public unsafe class ZStreamHandle : SafeHandle
 {
