@@ -24,13 +24,13 @@ public class InflateLogicTest
     [TestMethod]
     [DataRow(null)]
     [DynamicData(nameof(AllNonFatalReturnCodes))]
-    public void InflateShouldEnd_WhenThereIsNoMoreOutputSpace(NonFatalReturnCode? returnCode)
+    public void ShouldContinueReturnsFalse_WhenThereIsNoMoreOutputSpace(NonFatalReturnCode? returnCode)
     {
         new InflateLogic().ShouldContinue(returnCode, 0).ShouldBeFalse();
     }
 
     [TestMethod]
-    public void InflateShouldContinue_WhenReturnCodeIsOk()
+    public void ShouldContinueReturnsTrue_WhenReturnCodeIsOk()
     {
         new InflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 1)
             .ShouldBeTrue();
@@ -46,7 +46,7 @@ public class InflateLogicTest
     [TestMethod]
     [DataRow(NonFatalReturnCode.Z_NEED_DICT)]
     [DataRow(NonFatalReturnCode.Z_BUF_ERROR)]
-    public void ShouldContinue_ThrowsWhenReturnCodeIsNotSupported(NonFatalReturnCode returnCode)
+    public void ShouldContinueThrows_WhenReturnCodeIsNotSupported(NonFatalReturnCode returnCode)
     {
         var action = () =>
         {
