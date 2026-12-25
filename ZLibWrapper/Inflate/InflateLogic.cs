@@ -1,7 +1,7 @@
 ﻿using ZLibBindings.Constants;
 using ZLibWrapper.Extensions;
 
-namespace ZLibWrapper.Deflate;
+namespace ZLibWrapper.Inflate;
 
 public class InflateLogic
 {

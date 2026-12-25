@@ -4,10 +4,10 @@ using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
-using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
+using ZLibWrapper.Inflate;
 
-namespace ZLibWrapper.Tests.Deflate;
+namespace ZLibWrapper.Tests.Inflate;
 
 [TestClass]
 [TestSubject(typeof(InflateLogic))]
