@@ -17,11 +17,9 @@ public class GZipCompressionStreamTest
     public void InitializeThenClose()
     {
         var outputStream = new MemoryStream();
-        using (new StreamWriter(
-                   new GZipCompressionStream(outputStream, true)))
+        using (new GZipCompressionStream(outputStream, true))
         {
         }
-        outputStream.Seek(0, SeekOrigin.Begin);
         using (var reader = new StreamReader(
                    new GZipStream(outputStream, CompressionMode.Decompress)))
         {
