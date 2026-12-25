@@ -55,4 +55,22 @@ public class InflateLogicTest
 
         action.ShouldThrow<Exception>();
     }
+
+    [TestMethod]
+    public void DidStreamEndReturnsTrue_WhenReturnCodeIsEndOfStream()
+    {
+        new InflateLogic().DidStreamEnd(NonFatalReturnCode.Z_STREAM_END)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(NonFatalReturnCode.Z_NEED_DICT)]
+    [DataRow(NonFatalReturnCode.Z_OK)]
+    [DataRow(NonFatalReturnCode.Z_BUF_ERROR)]
+    public void DidStreamEndReturnsFalse_WhenReturnCodeIsNotEndOfStream(NonFatalReturnCode returnCode)
+    {
+        new InflateLogic().DidStreamEnd(returnCode)
+            .ShouldBeFalse();
+    }
+
 }
