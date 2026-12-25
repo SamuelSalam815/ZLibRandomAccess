@@ -8,21 +8,30 @@ public class InflateLogic
     public ZFlushValue GetFlushValue() => ZFlushValue.Z_NO_FLUSH;
 
     public bool ShouldContinue(
-        NonFatalReturnCode? returnCode,
-        uint remainingOutputBytes)
+        bool inputEnded,
+        NonFatalReturnCode returnCode,
+        int outputBytesProduced,
+        int inputBytesBefore,
+        int inputBytesAfter)
     {
-        if (remainingOutputBytes == 0)
+        if (outputBytesProduced > 0 || DidStreamEnd(returnCode))
         {
             return false;
         }
 
-        return returnCode switch
+        if (inputEnded)
         {
-            null or NonFatalReturnCode.Z_OK => true,
-            NonFatalReturnCode.Z_STREAM_END => false,
-            _ => throw new Exception(
-                $"Unexpectedly encountered return code '{returnCode}'!")
-        };
+            throw new InvalidDataException("The gzip stream ended before the member was complete.");
+        }
+
+        if (inputBytesAfter != 0 && inputBytesBefore == inputBytesAfter)
+        {
+            throw new InvalidDataException(
+                "The gzip stream could not make progress.");
+        }
+
+        return true;
+
     }
 
     public bool DidStreamEnd(NonFatalReturnCode returnCode)

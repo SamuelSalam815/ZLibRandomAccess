@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.IO;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -14,62 +13,95 @@ namespace ZLibWrapper.Tests.Inflate;
 public class InflateLogicTest
 {
 
-    public static IEnumerable<object[]> AllNonFatalReturnCodes()
+    [TestMethod]
+    public void ShouldContinue_ReturnsFalse_WhenOutputIsProduced()
     {
-        return
-            Enum.GetValues<NonFatalReturnCode>()
-                .Select(value => new object[] { value });
+        new InflateLogic().ShouldContinue(
+            false,
+            NonFatalReturnCode.Z_OK,
+            7,
+            8,
+            2).ShouldBeFalse();
     }
 
     [TestMethod]
-    [DataRow(null)]
-    [DynamicData(nameof(AllNonFatalReturnCodes))]
-    public void ShouldContinueReturnsFalse_WhenThereIsNoMoreOutputSpace(NonFatalReturnCode? returnCode)
+    public void ShouldContinue_ReturnsFalse_WhenMemberEndsWithoutOutput()
     {
-        new InflateLogic().ShouldContinue(returnCode, 0).ShouldBeFalse();
+        new InflateLogic().ShouldContinue(
+            false,
+            NonFatalReturnCode.Z_STREAM_END,
+            0,
+            0,
+            0).ShouldBeFalse();
     }
 
     [TestMethod]
-    public void ShouldContinueReturnsTrue_WhenReturnCodeIsOk()
+    public void ShouldContinue_ReturnsTrue_WhenInputIsConsumed()
     {
-        new InflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 1)
-            .ShouldBeTrue();
+        new InflateLogic().ShouldContinue(
+            false,
+            NonFatalReturnCode.Z_OK,
+            0,
+            8,
+            0).ShouldBeTrue();
     }
 
     [TestMethod]
-    public void ShouldContinueReturnsFalse_WhenReturnCodeIsEndOfStream()
+    public void ShouldContinue_Throws_WhenInputEndsBeforeMemberCompletes()
     {
-        new InflateLogic().ShouldContinue(NonFatalReturnCode.Z_STREAM_END, 1)
-            .ShouldBeFalse();
-    }
-
-    [TestMethod]
-    [DataRow(NonFatalReturnCode.Z_NEED_DICT)]
-    [DataRow(NonFatalReturnCode.Z_BUF_ERROR)]
-    public void ShouldContinueThrows_WhenReturnCodeIsNotSupported(NonFatalReturnCode returnCode)
-    {
-        var action = () =>
+        Action action = () =>
         {
-            new InflateLogic().ShouldContinue(returnCode, 1);
+            new InflateLogic().ShouldContinue(
+                true,
+                NonFatalReturnCode.Z_OK,
+                0,
+                0,
+                0);
         };
 
-        action.ShouldThrow<Exception>();
+        action.ShouldThrow<InvalidDataException>()
+            .Message.ShouldBe("The gzip stream ended before the member was complete.");
     }
 
     [TestMethod]
-    public void DidStreamEndReturnsTrue_WhenReturnCodeIsEndOfStream()
+    public void ShouldContinue_ReturnsFalse_WhenOutputIsProducedAtInputEnd()
+    {
+        new InflateLogic().ShouldContinue(
+            true,
+            NonFatalReturnCode.Z_OK,
+            5,
+            3,
+            0).ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public void ShouldContinue_Throws_WhenInflateMakesNoProgress()
+    {
+        Action action = () =>
+        {
+            new InflateLogic().ShouldContinue(
+                false,
+                NonFatalReturnCode.Z_OK,
+                0,
+                8,
+                8);
+        };
+
+        action.ShouldThrow<InvalidDataException>()
+            .Message.ShouldBe("The gzip stream could not make progress.");
+    }
+
+    [TestMethod]
+    public void DidStreamEnd_ReturnsTrue_WhenReturnCodeIsEndOfStream()
     {
         new InflateLogic().DidStreamEnd(NonFatalReturnCode.Z_STREAM_END)
             .ShouldBeTrue();
     }
 
     [TestMethod]
-    [DataRow(NonFatalReturnCode.Z_NEED_DICT)]
-    [DataRow(NonFatalReturnCode.Z_OK)]
-    [DataRow(NonFatalReturnCode.Z_BUF_ERROR)]
-    public void DidStreamEndReturnsFalse_WhenReturnCodeIsNotEndOfStream(NonFatalReturnCode returnCode)
+    public void DidStreamEnd_ReturnsFalse_WhenReturnCodeIsNotEndOfStream()
     {
-        new InflateLogic().DidStreamEnd(returnCode)
+        new InflateLogic().DidStreamEnd(NonFatalReturnCode.Z_OK)
             .ShouldBeFalse();
     }
 

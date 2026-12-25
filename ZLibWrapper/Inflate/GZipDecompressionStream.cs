@@ -1,40 +1,136 @@
-﻿namespace ZLibWrapper.Inflate;
+﻿using ZLibBindings;
+using ZLibBindings.Constants;
+using ZLibWrapper.Extensions;
 
-public class GZipDecompressionStream(Stream inputStream ,bool leaveOpen = false) : StreamWithLeaveOpenFlag(leaveOpen)
+namespace ZLibWrapper.Inflate;
+
+public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 {
+    private readonly Stream _inputStream;
+    private readonly ZStreamHandle _stream = new();
+    private readonly byte[] _inputBuffer = GC.AllocateArray<byte>(8192, true);
+
+    private int _inputBytesConsumed;
+
+    private int _inputBytesAvailable;
+
+    private bool _isFinished;
+
+    private bool _isDisposed;
+
+    public GZipDecompressionStream(Stream inputStream, bool leaveOpen = false) : base(leaveOpen)
+    {
+        ArgumentNullException.ThrowIfNull(inputStream);
+        if (!inputStream.CanRead)
+        {
+            throw new ArgumentException("The input stream must be readable.", nameof(inputStream));
+        }
+
+        _inputStream = inputStream;
+        ZLibLowLevelBindings.inflateInit2(
+            _stream.Stream,
+            ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream).AssertIsOk();
+    }
+
     public override void Flush()
     {
-        throw new NotImplementedException();
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(buffer);
+        return Read(buffer.AsSpan(offset, count));
     }
 
-    public override long Seek(long offset, SeekOrigin origin)
+    public override int Read(Span<byte> buffer)
     {
-        throw new NotImplementedException();
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (buffer.IsEmpty || _isFinished)
+        {
+            return 0;
+        }
+
+        var logic = new InflateLogic();
+        fixed (byte* outputBufferPtr = buffer)
+        fixed (byte* inputBufferPtr = _inputBuffer)
+        {
+            var shouldContinue = true;
+            var outputBytesProduced = 0;
+            while (shouldContinue)
+            {
+                var inputEnded = _inputBytesAvailable == 0 && !ReadInput();
+                var inputBytesAvailableBefore = _inputBytesAvailable;
+                _stream.SetInputBuffer(inputBufferPtr + _inputBytesConsumed, _inputBytesAvailable);
+                _stream.SetOutputBuffer(outputBufferPtr, buffer.Length);
+                var returnCode = ZLibLowLevelBindings.inflate(_stream.Stream, logic.GetFlushValue())
+                    .GuardAgainstFatalErrors(_stream.Stream);
+                _inputBytesAvailable = (int)_stream.Stream->avail_in;
+                var inputBytesConsumed = inputBytesAvailableBefore - _inputBytesAvailable;
+                outputBytesProduced = buffer.Length - (int)_stream.Stream->avail_out;
+                _inputBytesConsumed += inputBytesConsumed;
+                _isFinished = logic.DidStreamEnd(returnCode);
+                shouldContinue = logic.ShouldContinue(
+                    inputEnded,
+                    returnCode,
+                    outputBytesProduced,
+                    inputBytesAvailableBefore,
+                    _inputBytesAvailable);
+            }
+
+            return outputBytesProduced;
+        }
     }
 
-    public override void SetLength(long value)
+    private bool ReadInput()
     {
-        throw new NotImplementedException();
+        _inputBytesConsumed = 0;
+        _inputBytesAvailable = _inputStream.Read(_inputBuffer, 0, _inputBuffer.Length);
+        return _inputBytesAvailable > 0;
     }
 
-    public override void Write(byte[] buffer, int offset, int count)
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override bool CanRead => !_isDisposed && _inputStream.CanRead;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
     {
-        throw new NotImplementedException();
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
     }
-
-    public override bool CanRead { get; }
-    public override bool CanSeek { get; }
-    public override bool CanWrite { get; }
-    public override long Length { get; }
-    public override long Position { get; set; }
 
     protected override void OnDisposeAndNotLeavingOpen()
     {
-        inputStream.Dispose();
+        _inputStream.Dispose();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (!disposing || _isDisposed)
+        {
+            base.Dispose(disposing);
+            return;
+        }
+
+        _isDisposed = true;
+        try
+        {
+            if (!_stream.IsClosed)
+            {
+                ZLibLowLevelBindings.inflateEnd(_stream.Stream).AssertIsOk();
+            }
+        }
+        finally
+        {
+            _stream.Dispose();
+            base.Dispose(disposing);
+        }
     }
 }
