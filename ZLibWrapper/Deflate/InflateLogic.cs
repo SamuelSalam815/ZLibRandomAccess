@@ -11,6 +11,7 @@ public class InflateLogic
         NonFatalReturnCode? returnCode,
         uint remainingOutputBytes)
     {
-        throw new NotImplementedException();
+        return returnCode is NonFatalReturnCode.Z_OK &&
+               remainingOutputBytes > 0;
     }
 }
