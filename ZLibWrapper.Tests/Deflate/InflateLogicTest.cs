@@ -1,7 +1,9 @@
-﻿using JetBrains.Annotations;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
-using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
 
@@ -12,10 +14,32 @@ namespace ZLibWrapper.Tests.Deflate;
 public class InflateLogicTest
 {
 
+    public static IEnumerable<object[]> AllNonFatalReturnCodes()
+    {
+        return
+            Enum.GetValues<NonFatalReturnCode>()
+                .Select(value => new object[] { value });
+    }
+
     [TestMethod]
     [DataRow(null)]
+    [DynamicData(nameof(AllNonFatalReturnCodes))]
     public void InflateShouldEnd_WhenThereIsNoMoreOutputSpace(NonFatalReturnCode? returnCode)
     {
-        new InflateLogic().ShouldContinue(returnCode, 0).ShouldBeTrue();
+        new InflateLogic().ShouldContinue(returnCode, 0).ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public void InflateShouldContinue_WhenReturnCodeIsOk()
+    {
+        new InflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 1)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    public void InflateShouldEnd_WhenReturnCodeIsEndOfStream()
+    {
+        new InflateLogic().ShouldContinue(NonFatalReturnCode.Z_STREAM_END, 1)
+            .ShouldBeFalse();
     }
 }
