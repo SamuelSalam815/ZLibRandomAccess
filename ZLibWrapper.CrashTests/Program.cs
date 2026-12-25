@@ -7,7 +7,7 @@ internal class Program
     {
         switch (args[0])
         {
-            case "WritingPastTheEndOfTheInputBuffer_ThrowsException":
+            case "Write_ThrowsArgumentOutOfRange_WhenCountExceedsBuffer":
             {
                 var action = () =>
                 {

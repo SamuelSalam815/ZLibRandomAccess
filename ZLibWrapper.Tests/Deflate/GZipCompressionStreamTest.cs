@@ -2,10 +2,12 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.Inflate;
 
 namespace ZLibWrapper.Tests.Deflate;
 
@@ -14,55 +16,64 @@ namespace ZLibWrapper.Tests.Deflate;
 public class GZipCompressionStreamTest
 {
     [TestMethod]
-    public void InitializeThenClose()
+    [DataRow("")]
+    [DataRow("Hello, World")]
+    public void Dispose_WritesDecompressibleGzipMember_WhenBytesWereWritten(string text)
     {
-        var outputStream = new MemoryStream();
-        using (new GZipCompressionStream(outputStream, true))
-        {
-        }
-        using (var reader = new StreamReader(
-                   new GZipStream(outputStream, CompressionMode.Decompress)))
-        {
-            reader.ReadToEnd().ShouldBeEmpty();
-        }
+        var expected = Encoding.UTF8.GetBytes(text);
+
+        var compressed = Compress(expected);
+
+        Decompress(compressed).ShouldBe(expected);
     }
 
     [TestMethod]
-    public void WritingPastTheEndOfTheInputBuffer_ThrowsException()
+    public void Dispose_WritesOutputReadableByGZipDecompressionStream_WhenBytesWereWritten()
+    {
+        var expected = "Hello, World"u8.ToArray();
+        var compressed = Compress(expected);
+
+        using var reader = new GZipDecompressionStream(compressed);
+        using var output = new MemoryStream();
+        reader.CopyTo(output);
+
+        output.ToArray().ShouldBe(expected);
+    }
+
+    [TestMethod]
+    public void Write_ThrowsArgumentOutOfRange_WhenCountExceedsBuffer()
     {
         var crashTest = Path.Combine(AppContext.BaseDirectory, "ZLibWrapper.CrashTests.dll");
-        var process = Process.Start(
+        using var process = Process.Start(
             new ProcessStartInfo(
-            "dotnet",
-            [crashTest, "WritingPastTheEndOfTheInputBuffer_ThrowsException"])
+                "dotnet",
+                [crashTest, "Write_ThrowsArgumentOutOfRange_WhenCountExceedsBuffer"])
             {
-                RedirectStandardError =  true,
+                RedirectStandardError = true,
             });
         process.ShouldNotBeNull();
+        var standardError = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        process.ExitCode.ShouldBe(0, $"StandardError: {process.StandardError.ReadToEnd()}");
+        process.ExitCode.ShouldBe(0, $"StandardError: {standardError}");
     }
 
-    [TestMethod]
-    public void RoundTripTest()
+    private static MemoryStream Compress(byte[] input)
     {
-        const string expectedText = "Hello, World";
-
-        var compressedText = new MemoryStream();
-        using (var writer = new StreamWriter(
-                   new GZipCompressionStream(compressedText, true)))
+        var compressed = new MemoryStream();
+        using (var stream = new GZipCompressionStream(compressed, true))
         {
-            writer.Write(expectedText);
+            stream.Write(input, 0, input.Length);
         }
 
-        compressedText.Seek(0, SeekOrigin.Begin);
-        string actualText;
-        using (var reader = new StreamReader(
-                   new GZipStream(compressedText, CompressionMode.Decompress)))
-        {
-            actualText = reader.ReadToEnd();
-        }
+        compressed.Position = 0;
+        return compressed;
+    }
 
-        actualText.ShouldBe(expectedText);
+    private static byte[] Decompress(MemoryStream compressed)
+    {
+        using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        gzip.CopyTo(output);
+        return output.ToArray();
     }
 }

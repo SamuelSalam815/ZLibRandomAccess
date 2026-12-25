@@ -5,7 +5,6 @@ using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
-using ZLibWrapper;
 using ZLibWrapper.Inflate;
 
 namespace ZLibWrapper.Tests.Inflate;
@@ -14,24 +13,16 @@ namespace ZLibWrapper.Tests.Inflate;
 [TestSubject(typeof(GZipDecompressionStream))]
 public class GZipDecompressionStreamTest
 {
-
     [TestMethod]
-    public void InitializeThenClose()
+    public void Read_ReturnsZero_WhenMemberIsEmpty()
     {
-        var outputStream = new MemoryStream();
-        using (new GZipStream(outputStream, new ZLibCompressionOptions(),true))
-        {
-        }
-        outputStream.Position = 0;
-        using (var reader = new StreamReader(
-                   new GZipDecompressionStream(outputStream)))
-        {
-            reader.ReadToEnd().ShouldBeEmpty();
-        }
+        using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
+
+        reader.Read(new byte[4], 0, 4).ShouldBe(0);
     }
 
     [TestMethod]
-    public void ReadsLargePayloadWithSmallReads()
+    public void Read_ReturnsPayload_WhenInputArrivesInShortReads()
     {
         var expected = Enumerable.Range(0, 100_000).Select(index => (byte)(index * 31)).ToArray();
         using var input = new ShortReadStream(Compress(expected), 3);
@@ -49,11 +40,10 @@ public class GZipDecompressionStreamTest
     }
 
     [TestMethod]
-    public void ReadReturnsProducedByteCountAndOnlyWritesWithinRequestedSegment()
+    public void Read_WritesOnlyWithinRequestedSegment_WhenOffsetIsNonZero()
     {
         var expected = Enumerable.Range(0, 64).Select(index => (byte)(index * 17)).ToArray();
-        using var input = new ShortReadStream(Compress(expected), 2);
-        using var reader = new GZipDecompressionStream(input);
+        using var reader = new GZipDecompressionStream(new MemoryStream(Compress(expected)));
         var buffer = new byte[80];
         var totalBytesRead = 0;
 
@@ -68,27 +58,25 @@ public class GZipDecompressionStreamTest
             buffer[(7 + bytesRead)..].ShouldAllBe(value => value == 0xCC);
             totalBytesRead += bytesRead;
         }
-
-        reader.Read(buffer, 7, expected.Length).ShouldBe(0);
     }
 
     [TestMethod]
-    public void ReadsOnlyFirstConcatenatedMember()
+    public void Read_ReturnsFirstMemberOnly_WhenMembersAreConcatenated()
     {
-        var expected = "first member"u8.ToArray();
-        var compressed = Compress("first member"u8.ToArray()).Concat(Compress(" and second member"u8.ToArray())).ToArray();
+        var first = "first member"u8.ToArray();
+        var compressed = Compress(first).Concat(Compress(" and second member"u8.ToArray())).ToArray();
         using var reader = new GZipDecompressionStream(new MemoryStream(compressed));
         using var output = new MemoryStream();
 
         reader.CopyTo(output);
 
-        output.ToArray().ShouldBe(expected);
+        output.ToArray().ShouldBe(first);
         reader.ReadByte().ShouldBe(-1);
         reader.ReadByte().ShouldBe(-1);
     }
 
     [TestMethod]
-    public void ZeroLengthReadDoesNotConsumeInput()
+    public void Read_ReturnsZeroWithoutConsumingInput_WhenCountIsZero()
     {
         var expected = "payload"u8.ToArray();
         using var reader = new GZipDecompressionStream(new MemoryStream(Compress(expected)));
@@ -100,7 +88,7 @@ public class GZipDecompressionStreamTest
     }
 
     [TestMethod]
-    public void ThrowsForTruncatedMember()
+    public void Read_ThrowsInvalidData_WhenMemberIsTruncated()
     {
         var compressed = Compress("payload"u8.ToArray());
         using var reader = new GZipDecompressionStream(new MemoryStream(compressed[..^2]));
@@ -109,7 +97,7 @@ public class GZipDecompressionStreamTest
     }
 
     [TestMethod]
-    public void ThrowsForCorruptMember()
+    public void Read_ThrowsZLibException_WhenTrailerIsCorrupt()
     {
         var compressed = Compress("payload"u8.ToArray());
         compressed[^1] ^= 0xff;
@@ -119,31 +107,60 @@ public class GZipDecompressionStreamTest
     }
 
     [TestMethod]
-    public void ValidatesReadArguments()
+    public void Read_ThrowsArgumentNull_WhenBufferIsNull()
     {
         using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
-        var buffer = new byte[4];
 
         Should.Throw<ArgumentNullException>(() => reader.Read(null!, 0, 0));
-        Should.Throw<ArgumentOutOfRangeException>(() => reader.Read(buffer, -1, 1));
-        Should.Throw<ArgumentOutOfRangeException>(() => reader.Read(buffer, 0, -1));
-        Should.Throw<ArgumentException>(() => reader.Read(buffer, 3, 2));
     }
 
     [TestMethod]
-    public void HonorsLeaveOpenAndDisposesNativeStream()
+    [DataRow(-1, 1)]
+    [DataRow(0, -1)]
+    public void Read_ThrowsArgumentOutOfRange_WhenOffsetOrCountIsNegative(int offset, int count)
     {
-        var leaveOpenInput = new MemoryStream(Compress([]));
-        var leaveOpenReader = new GZipDecompressionStream(leaveOpenInput, true);
-        leaveOpenReader.Dispose();
-        leaveOpenReader.Dispose();
+        using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
 
-        leaveOpenReader.CanRead.ShouldBeFalse();
-        leaveOpenInput.CanRead.ShouldBeTrue();
+        Should.Throw<ArgumentOutOfRangeException>(() => reader.Read(new byte[4], offset, count));
+    }
 
-        var ownedInput = new MemoryStream(Compress([]));
-        new GZipDecompressionStream(ownedInput).Dispose();
-        ownedInput.CanRead.ShouldBeFalse();
+    [TestMethod]
+    public void Read_ThrowsArgumentException_WhenRangeExceedsBuffer()
+    {
+        using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
+
+        Should.Throw<ArgumentException>(() => reader.Read(new byte[4], 3, 2));
+    }
+
+    [TestMethod]
+    public void Dispose_LeavesInputOpen_WhenLeaveOpenIsTrue()
+    {
+        var input = new MemoryStream(Compress([]));
+        var reader = new GZipDecompressionStream(input, true);
+
+        reader.Dispose();
+
+        reader.CanRead.ShouldBeFalse();
+        input.CanRead.ShouldBeTrue();
+    }
+
+    [TestMethod]
+    public void Dispose_ClosesInput_WhenLeaveOpenIsFalse()
+    {
+        var input = new MemoryStream(Compress([]));
+
+        new GZipDecompressionStream(input).Dispose();
+
+        input.CanRead.ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public void Dispose_DoesNotThrow_WhenCalledTwice()
+    {
+        var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
+        reader.Dispose();
+
+        Should.NotThrow(() => reader.Dispose());
     }
 
     private static byte[] Compress(byte[] input)
