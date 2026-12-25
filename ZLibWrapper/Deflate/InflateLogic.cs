@@ -11,7 +11,17 @@ public class InflateLogic
         NonFatalReturnCode? returnCode,
         uint remainingOutputBytes)
     {
-        return returnCode is NonFatalReturnCode.Z_OK &&
-               remainingOutputBytes > 0;
+        if (remainingOutputBytes == 0)
+        {
+            return false;
+        }
+
+        return returnCode switch
+        {
+            null or NonFatalReturnCode.Z_OK => true,
+            NonFatalReturnCode.Z_STREAM_END => false,
+            _ => throw new Exception(
+                $"Unexpectedly encountered return code '{returnCode}'!")
+        };
     }
 }
