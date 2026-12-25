@@ -8,7 +8,7 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 {
     private readonly Stream _inputStream;
     private readonly ZStreamHandle _stream = new();
-    private readonly byte[] _inputBuffer = GC.AllocateArray<byte>(8192, true);
+    private readonly byte[] _inputBuffer = GC.AllocateArray<byte>(1024, true);
 
     private int _inputBytesConsumed;
 
