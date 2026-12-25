@@ -24,4 +24,9 @@ public class InflateLogic
                 $"Unexpectedly encountered return code '{returnCode}'!")
         };
     }
+
+    public bool DidStreamEnd(NonFatalReturnCode returnCode)
+    {
+        return returnCode is NonFatalReturnCode.Z_STREAM_END;
+    }
 }
