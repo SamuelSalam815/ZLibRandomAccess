@@ -46,6 +46,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count)
     {
+        ArgumentNullException.ThrowIfNull(buffer);
         fixed (byte* bufferPtr = buffer.AsSpan(offset, count))
         {
             Pump(bufferPtr, count, DeflateRequestType.Write);
