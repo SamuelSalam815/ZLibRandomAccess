@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -115,21 +116,35 @@ public class GZipDecompressionStreamTest
     }
 
     [TestMethod]
-    [DataRow(-1, 1)]
-    [DataRow(0, -1)]
-    public void Read_ThrowsArgumentOutOfRange_WhenOffsetOrCountIsNegative(int offset, int count)
+    // Runs in a subprocess because a mutant without the range check lets the
+    // native inflate write outside the buffer and can kill the test host.
+    [DataRow(0, 1, 1)]
+    [DataRow(4, -1, 1)]
+    [DataRow(4, 0, -1)]
+    [DataRow(4, 3, 2)]
+    public void Read_ThrowsArgumentOutOfRange_WhenRangeIsOutsideBuffer(
+        int bufferLength,
+        int offset,
+        int count)
     {
-        using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
-
-        Should.Throw<ArgumentOutOfRangeException>(() => reader.Read(new byte[4], offset, count));
-    }
-
-    [TestMethod]
-    public void Read_ThrowsArgumentException_WhenRangeExceedsBuffer()
-    {
-        using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
-
-        Should.Throw<ArgumentException>(() => reader.Read(new byte[4], 3, 2));
+        var crashTest = Path.Combine(AppContext.BaseDirectory, "ZLibWrapper.CrashTests.dll");
+        using var process = Process.Start(
+            new ProcessStartInfo(
+                "dotnet",
+                [
+                    crashTest,
+                    "Read_ThrowsArgumentOutOfRange_WhenRangeIsOutsideBuffer",
+                    bufferLength.ToString(),
+                    offset.ToString(),
+                    count.ToString(),
+                ])
+            {
+                RedirectStandardError = true,
+            });
+        process.ShouldNotBeNull();
+        var standardError = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        process.ExitCode.ShouldBe(0, $"StandardError: {standardError}");
     }
 
     [TestMethod]

@@ -42,13 +42,28 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
-    public void Write_ThrowsArgumentOutOfRange_WhenCountExceedsBuffer()
+    // Runs in a subprocess because a mutant without the range check lets the
+    // native deflate read outside the buffer and can kill the test host.
+    [DataRow(0, 1, 1)]
+    [DataRow(4, -1, 1)]
+    [DataRow(4, 0, -1)]
+    [DataRow(4, 3, 2)]
+    public void Write_ThrowsArgumentOutOfRange_WhenRangeIsOutsideBuffer(
+        int bufferLength,
+        int offset,
+        int count)
     {
         var crashTest = Path.Combine(AppContext.BaseDirectory, "ZLibWrapper.CrashTests.dll");
         using var process = Process.Start(
             new ProcessStartInfo(
                 "dotnet",
-                [crashTest, "Write_ThrowsArgumentOutOfRange_WhenCountExceedsBuffer"])
+                [
+                    crashTest,
+                    "Write_ThrowsArgumentOutOfRange_WhenRangeIsOutsideBuffer",
+                    bufferLength.ToString(),
+                    offset.ToString(),
+                    count.ToString(),
+                ])
             {
                 RedirectStandardError = true,
             });
@@ -117,24 +132,6 @@ public class GZipCompressionStreamTest
         using var stream = new GZipCompressionStream(new MemoryStream(), true);
 
         Should.Throw<ArgumentNullException>(() => stream.Write(null!, 0, 0));
-    }
-
-    [TestMethod]
-    [DataRow(-1, 1)]
-    [DataRow(0, -1)]
-    public void Write_ThrowsArgumentOutOfRange_WhenOffsetOrCountIsNegative(int offset, int count)
-    {
-        using var stream = new GZipCompressionStream(new MemoryStream(), true);
-
-        Should.Throw<ArgumentOutOfRangeException>(() => stream.Write(new byte[4], offset, count));
-    }
-
-    [TestMethod]
-    public void Write_ThrowsArgumentException_WhenRangeExceedsBuffer()
-    {
-        using var stream = new GZipCompressionStream(new MemoryStream(), true);
-
-        Should.Throw<ArgumentException>(() => stream.Write(new byte[4], 3, 2));
     }
 
     [TestMethod]
