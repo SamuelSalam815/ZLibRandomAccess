@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -77,4 +78,80 @@ public class FullFlushAccessPointSpacerTest
         firstPump.ShouldBe(new PumpArguments(offset, count, DeflateRequestType.Write));
         secondPump.ShouldBeNull();
     }
+
+    public static IEnumerable<TestDataRow<AccessPointTestCase>>
+        GetAccessPointTestCases()
+    {
+        // A write that crosses the interval is split into a FullFlush pump
+        // that ends exactly on the interval, then a Write pump for the rest.
+        yield return new TestDataRow<AccessPointTestCase>(
+            new AccessPointTestCase(
+                Offset: 0,
+                Count: 10,
+                BytesSinceLastAccessPoint: 0,
+                AccessPointInterval: 5,
+                ExpectedFirstPump: new PumpArguments(0, 5, DeflateRequestType.FullFlush),
+                ExpectedSecondPump: new PumpArguments(5, 5, DeflateRequestType.Write)))
+        {
+            DisplayName = "write from the start of an interval crosses it",
+        };
+        yield return new TestDataRow<AccessPointTestCase>(
+            new AccessPointTestCase(
+                Offset: 10,
+                Count: 4,
+                BytesSinceLastAccessPoint: 18,
+                AccessPointInterval: 20,
+                ExpectedFirstPump: new PumpArguments(10, 2, DeflateRequestType.FullFlush),
+                ExpectedSecondPump: new PumpArguments(12, 2, DeflateRequestType.Write)))
+        {
+            DisplayName = "write from mid interval crosses it at a non-zero offset",
+        };
+        yield return new TestDataRow<AccessPointTestCase>(
+            new AccessPointTestCase(
+                Offset: 0,
+                Count: 21,
+                BytesSinceLastAccessPoint: 0,
+                AccessPointInterval: 20,
+                ExpectedFirstPump: new PumpArguments(0, 20, DeflateRequestType.FullFlush),
+                ExpectedSecondPump: new PumpArguments(20, 1, DeflateRequestType.Write)))
+        {
+            DisplayName = "write overshoots the interval by one byte",
+        };
+        yield return new TestDataRow<AccessPointTestCase>(
+            new AccessPointTestCase(
+                Offset: 3,
+                Count: 1,
+                BytesSinceLastAccessPoint: 20,
+                AccessPointInterval: 20,
+                ExpectedFirstPump: new PumpArguments(3, 0, DeflateRequestType.FullFlush),
+                ExpectedSecondPump: new PumpArguments(3, 1, DeflateRequestType.Write)))
+        {
+            DisplayName = "interval already full flushes before any bytes",
+        };
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(GetAccessPointTestCases))]
+    public void DecidePumps_ReturnsTrueAndSplitsWrite_WhenAccessPointIsRequired(
+        AccessPointTestCase testCase)
+    {
+        CreateSut(testCase.AccessPointInterval)
+            .DecidePumps(
+                testCase.Offset,
+                testCase.Count,
+                testCase.BytesSinceLastAccessPoint,
+                out var firstPump,
+                out var secondPump)
+            .ShouldBeTrue();
+        firstPump.ShouldBe(testCase.ExpectedFirstPump);
+        secondPump.ShouldBe(testCase.ExpectedSecondPump);
+    }
+
+    public record AccessPointTestCase(
+        int Offset,
+        int Count,
+        int BytesSinceLastAccessPoint,
+        int AccessPointInterval,
+        PumpArguments ExpectedFirstPump,
+        PumpArguments ExpectedSecondPump);
 }
