@@ -39,10 +39,9 @@ public class InflateLogic
         return returnCode is NonFatalReturnCode.Z_STREAM_END;
     }
 
-    public int GetBlockCountIncrement(int outputBytesProduced, ZDataType streamDataType)
+    public int GetBlockBoundaryIncrement(ZDataType streamDataType)
     {
-        var shouldIncrement = outputBytesProduced > 0 &&
-                              streamDataType.HasFlag(ZDataType.Z_END_OF_BLOCK);
+        var shouldIncrement = streamDataType.HasFlag(ZDataType.Z_END_OF_BLOCK);
         return shouldIncrement ? 1 : 0;
     }
 }

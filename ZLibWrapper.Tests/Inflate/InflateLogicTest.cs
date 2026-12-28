@@ -13,38 +13,40 @@ namespace ZLibWrapper.Tests.Inflate;
 [TestSubject(typeof(InflateLogic))]
 public class InflateLogicTest
 {
-
     [TestMethod]
     public void ShouldContinue_ReturnsFalse_WhenOutputIsProduced()
     {
         new InflateLogic().ShouldContinue(
-            false,
-            NonFatalReturnCode.Z_OK,
-            7,
-            8,
-            2).ShouldBeFalse();
+                false,
+                NonFatalReturnCode.Z_OK,
+                7,
+                8,
+                2)
+            .ShouldBeFalse();
     }
 
     [TestMethod]
     public void ShouldContinue_ReturnsFalse_WhenMemberEndsWithoutOutput()
     {
         new InflateLogic().ShouldContinue(
-            false,
-            NonFatalReturnCode.Z_STREAM_END,
-            0,
-            0,
-            0).ShouldBeFalse();
+                false,
+                NonFatalReturnCode.Z_STREAM_END,
+                0,
+                0,
+                0)
+            .ShouldBeFalse();
     }
 
     [TestMethod]
     public void ShouldContinue_ReturnsTrue_WhenInputIsConsumed()
     {
         new InflateLogic().ShouldContinue(
-            false,
-            NonFatalReturnCode.Z_OK,
-            0,
-            8,
-            0).ShouldBeTrue();
+                false,
+                NonFatalReturnCode.Z_OK,
+                0,
+                8,
+                0)
+            .ShouldBeTrue();
     }
 
     [TestMethod]
@@ -61,18 +63,20 @@ public class InflateLogicTest
         };
 
         action.ShouldThrow<InvalidDataException>()
-            .Message.ShouldBe("The gzip stream ended before the member was complete.");
+            .Message.ShouldBe(
+                "The gzip stream ended before the member was complete.");
     }
 
     [TestMethod]
     public void ShouldContinue_ReturnsFalse_WhenOutputIsProducedAtInputEnd()
     {
         new InflateLogic().ShouldContinue(
-            true,
-            NonFatalReturnCode.Z_OK,
-            5,
-            3,
-            0).ShouldBeFalse();
+                true,
+                NonFatalReturnCode.Z_OK,
+                5,
+                3,
+                0)
+            .ShouldBeFalse();
     }
 
     [TestMethod]
@@ -107,14 +111,15 @@ public class InflateLogicTest
     }
 
     [TestMethod]
-    [DataRow(1, ZDataType.Z_END_OF_BLOCK, 1)]
-    [DataRow(0, ZDataType.Z_END_OF_BLOCK, 0)]
-    [DataRow(45, ZDataType.Z_TEXT, 0)]
-    [DataRow(45, (ZDataType)13 | ZDataType.Z_END_OF_BLOCK, 1)]
-    public void GetBlockIncrement_ReturnsExpectedValue(int outputBytesProduced, ZDataType streamDataType, int expectedIncrement)
+    [DataRow(ZDataType.Z_END_OF_BLOCK, 1)]
+    [DataRow(ZDataType.Z_TEXT, 0)]
+    [DataRow((ZDataType)13 | ZDataType.Z_END_OF_BLOCK, 1)]
+    public void GetBlockIncrement_ReturnsExpectedValue(
+        ZDataType streamDataType,
+        int expectedIncrement)
     {
         new InflateLogic()
-            .GetBlockCountIncrement(outputBytesProduced, streamDataType)
+            .GetBlockBoundaryIncrement(streamDataType)
             .ShouldBe(expectedIncrement);
     }
 }
