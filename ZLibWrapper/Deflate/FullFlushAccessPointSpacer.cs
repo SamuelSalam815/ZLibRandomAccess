@@ -24,15 +24,7 @@ public record FullFlushAccessPointSpacer
         }
     }
 
-    private static PumpArguments PumpWith(
-        int offest,
-        int count,
-        DeflateRequestType requestType)
-    {
-        return new PumpArguments(offest, count, new DeflateLogic(requestType));
-    }
-
-    public static bool DecidePumps(
+    public bool DecidePumps(
         int initialOffset,
         int byteWriteCount,
         int bytesWrittenSinceLastAccessPoint,
@@ -44,9 +36,9 @@ public record FullFlushAccessPointSpacer
         ThrowIfNegative(bytesWrittenSinceLastAccessPoint);
 
         second = null;
-        if (byteWriteCount == 0)
+        if (bytesWrittenSinceLastAccessPoint + byteWriteCount  <= AccessPointByteInterval)
         {
-            first = default;
+            first = new PumpArguments(initialOffset, byteWriteCount, DeflateRequestType.Write);
             return false;
         }
         throw new NotImplementedException();
