@@ -8,7 +8,9 @@ public static class FullFlushAccessPointSpacer
     /// point.
     /// </summary>
     /// <param name="accessPointByteInterval">
-    /// Uncompressed bytes between access points.
+    /// Uncompressed bytes between access points, or <see langword="null"/>
+    /// for no access points: the chunk is then all available bytes as a
+    /// write and <paramref name="bytesReadSinceAccessPoint"/> is ignored.
     /// </param>
     /// <param name="bytesReadSinceAccessPoint">
     /// <see cref="PumpChunk.BytesReadSinceAccessPoint"/> from the previous
@@ -16,23 +18,27 @@ public static class FullFlushAccessPointSpacer
     /// </param>
     /// <param name="bytesAvailable">Bytes the caller still has to pump.</param>
     public static PumpChunk NextChunk(
-        int accessPointByteInterval,
+        int? accessPointByteInterval,
         int bytesReadSinceAccessPoint,
         int bytesAvailable)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            accessPointByteInterval);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytesAvailable);
+        if (accessPointByteInterval is not { } interval)
+        {
+            return new PumpChunk(bytesAvailable, DeflateRequestType.Write, 0);
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
         ArgumentOutOfRangeException.ThrowIfNegative(bytesReadSinceAccessPoint);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(
             bytesReadSinceAccessPoint,
-            accessPointByteInterval);
-        ArgumentOutOfRangeException.ThrowIfNegative(bytesAvailable);
+            interval);
 
         var byteCount = Math.Min(
             bytesAvailable,
-            accessPointByteInterval - bytesReadSinceAccessPoint);
+            interval - bytesReadSinceAccessPoint);
         var bytesReadAfterChunk = bytesReadSinceAccessPoint + byteCount;
-        return bytesReadAfterChunk == accessPointByteInterval
+        return bytesReadAfterChunk == interval
             ? new PumpChunk(byteCount, DeflateRequestType.FullFlush, 0)
             : new PumpChunk(
                 byteCount,

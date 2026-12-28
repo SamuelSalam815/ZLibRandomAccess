@@ -55,6 +55,30 @@ public class FullFlushAccessPointSpacerTest
     }
 
     [TestMethod]
+    [DataRow(25, 0, DisplayName = "takes everything available")]
+    [DataRow(0, 0, DisplayName = "nothing available")]
+    [DataRow(int.MaxValue, 0, DisplayName = "largest write")]
+    [DataRow(25, 7, DisplayName = "ignores bytes read")]
+    public void NextChunk_ReturnsAllBytesAsWrite_WhenIntervalIsNull(
+        int bytesAvailable,
+        int bytesReadSinceAccessPoint)
+    {
+        FullFlushAccessPointSpacer
+            .NextChunk(null, bytesReadSinceAccessPoint, bytesAvailable)
+            .ShouldBe(new PumpChunk(
+                bytesAvailable,
+                DeflateRequestType.Write,
+                0));
+    }
+
+    [TestMethod]
+    public void NextChunk_ThrowsArgumentOutOfRange_WhenIntervalIsNullAndAvailableBytesAreNegative()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => FullFlushAccessPointSpacer.NextChunk(null, 0, -1));
+    }
+
+    [TestMethod]
     [Timeout(1000)]
     public void NextChunk_SplitsAtEveryAccessPoint_WhenBytesReadIsFedBack()
     {
