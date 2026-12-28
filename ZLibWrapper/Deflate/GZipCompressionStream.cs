@@ -12,10 +12,27 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly Stream _outputStream;
 
-    public GZipCompressionStream(Stream outputStream, bool leaveOpen = false) :
+    private readonly int? _accessPointByteInterval;
+
+    private int _bytesReadSinceAccessPoint;
+
+    /// <param name="accessPointByteInterval">
+    /// Uncompressed bytes between full flush access points, or
+    /// <see langword="null"/> to never full flush.
+    /// </param>
+    public GZipCompressionStream(
+        Stream outputStream,
+        bool leaveOpen = false,
+        int? accessPointByteInterval = null) :
         base(leaveOpen)
     {
+        if (accessPointByteInterval is { } interval)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
+        }
+
         _outputStream = outputStream;
+        _accessPointByteInterval = accessPointByteInterval;
         ZLibLowLevelBindings.deflateInit2(
                 _stream.Stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
@@ -49,7 +66,21 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         ArgumentNullException.ThrowIfNull(buffer);
         fixed (byte* bufferPtr = buffer.AsSpan(offset, count))
         {
-            Pump(bufferPtr, count, DeflateRequestType.Write);
+            var bytesPending = count;
+            // do/while so a zero-length write still pumps once, as before.
+            do
+            {
+                var chunk = FullFlushAccessPointSpacer.DecideNextChunk(
+                    _accessPointByteInterval,
+                    _bytesReadSinceAccessPoint,
+                    bytesPending);
+                Pump(
+                    bufferPtr + (count - bytesPending),
+                    chunk.ByteCount,
+                    chunk.RequestType);
+                _bytesReadSinceAccessPoint = chunk.BytesReadSinceAccessPoint;
+                bytesPending -= chunk.ByteCount;
+            } while (bytesPending > 0);
         }
     }
 

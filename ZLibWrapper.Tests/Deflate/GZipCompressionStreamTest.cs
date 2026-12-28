@@ -76,23 +76,9 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void Write_ProducesDecompressiblePayload_WhenWrittenInSmallChunks()
     {
-        const int payloadLength = 100_000;
-        const int randomSeed = 42;
-        const int chunkSize = 17;
-        var expected = new byte[payloadLength];
-        new Random(randomSeed).NextBytes(expected);
-        var compressed = new MemoryStream();
+        var expected = RandomBytes(100_000);
 
-        using (var stream = new GZipCompressionStream(compressed, true))
-        {
-            for (var offset = 0; offset < expected.Length; offset += chunkSize)
-            {
-                stream.Write(expected, offset, Math.Min(chunkSize, expected.Length - offset));
-            }
-        }
-
-        compressed.Position = 0;
-        Decompress(compressed).ShouldBe(expected);
+        Decompress(CompressInChunks(expected, null)).ShouldBe(expected);
     }
 
     [TestMethod]
@@ -135,6 +121,70 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
+    [DataRow(0)]
+    [DataRow(-1)]
+    public void Constructor_ThrowsArgumentOutOfRange_WhenIntervalIsNotPositive(
+        int interval)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => new GZipCompressionStream(new MemoryStream(), true, interval));
+    }
+
+    [TestMethod]
+    [DataRow(1, 100)]
+    [DataRow(10, 25)]
+    [DataRow(10, 10)]
+    [DataRow(1000, 100_000)]
+    public void Write_ProducesDecompressiblePayload_WhenIntervalIsSet(
+        int interval,
+        int payloadLength)
+    {
+        var expected = RandomBytes(payloadLength);
+
+        Decompress(CompressInChunks(expected, interval)).ShouldBe(expected);
+    }
+
+    [TestMethod]
+    public void Write_FullFlushesAtEveryInterval_WhenOneWriteSpansIntervals()
+    {
+        const int interval = 100;
+        var payload = RandomBytes(2 * interval + 5);
+        var compressed = new MemoryStream();
+
+        using var stream = new GZipCompressionStream(compressed, true, interval);
+        stream.Write(payload, 0, payload.Length);
+
+        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(2);
+    }
+
+    [TestMethod]
+    public void Write_FullFlushesWhenIntervalIsReached_AcrossWrites()
+    {
+        const int interval = 100;
+        var payload = RandomBytes(interval);
+        var compressed = new MemoryStream();
+
+        using var stream = new GZipCompressionStream(compressed, true, interval);
+        stream.Write(payload, 0, 70);
+        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(0);
+
+        stream.Write(payload, 70, 30);
+        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(1);
+    }
+
+    [TestMethod]
+    public void Write_NeverFullFlushes_WhenIntervalIsNull()
+    {
+        var payload = RandomBytes(1000);
+        var compressed = new MemoryStream();
+
+        using var stream = new GZipCompressionStream(compressed, true);
+        stream.Write(payload, 0, payload.Length);
+
+        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(0);
+    }
+
+    [TestMethod]
     public void Write_ThrowsArgumentNull_WhenBufferIsNull()
     {
         using var stream = new GZipCompressionStream(new MemoryStream(), true);
@@ -171,6 +221,55 @@ public class GZipCompressionStreamTest
         stream.Dispose();
 
         Should.NotThrow(() => stream.Dispose());
+    }
+
+    private static MemoryStream CompressInChunks(
+        byte[] input,
+        int? accessPointByteInterval)
+    {
+        const int chunkSize = 17;
+        var compressed = new MemoryStream();
+        using (var stream = new GZipCompressionStream(
+                   compressed,
+                   true,
+                   accessPointByteInterval))
+        {
+            for (var offset = 0; offset < input.Length; offset += chunkSize)
+            {
+                stream.Write(
+                    input,
+                    offset,
+                    Math.Min(chunkSize, input.Length - offset));
+            }
+        }
+
+        compressed.Position = 0;
+        return compressed;
+    }
+
+    private static byte[] RandomBytes(int length)
+    {
+        const int randomSeed = 42;
+        var bytes = new byte[length];
+        new Random(randomSeed).NextBytes(bytes);
+        return bytes;
+    }
+
+    // A full flush ends with an empty stored block: 00 00 FF FF.
+    private static int CountFullFlushMarkers(byte[] compressed)
+    {
+        byte[] marker = [0x00, 0x00, 0xFF, 0xFF];
+        var count = 0;
+        for (var index = 0; index <= compressed.Length - marker.Length; index++)
+        {
+            if (compressed.AsSpan(index, marker.Length).SequenceEqual(marker))
+            {
+                count++;
+                index += marker.Length - 1;
+            }
+        }
+
+        return count;
     }
 
     private static MemoryStream Compress(byte[] input)
