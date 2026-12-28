@@ -6,5 +6,7 @@ public enum DeflateRequestType : byte
 
     Write,
 
+    FullFlush,
+
     Close
 }

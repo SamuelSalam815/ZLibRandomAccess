@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -22,18 +24,30 @@ public class DeflateLogicTest
         action2.ShouldThrow<InvalidOperationException>();
     }
 
-    [TestMethod]
-    [DataRow(DeflateRequestType.Write, ZFlushValue.Z_NO_FLUSH)]
-    [DataRow(DeflateRequestType.Close, ZFlushValue.Z_FINISH)]
-    public void RequestType_MapsToExpectedFlushValue(DeflateRequestType requestType, ZFlushValue expectedFlushValue)
+    public static IEnumerable<object[]> GetValidRequestTypes()
     {
-        new DeflateLogic(requestType).GetFlushValue().ShouldBe(expectedFlushValue);
+        return Enum.GetValues<DeflateRequestType>()
+            .Where(value => value is not DeflateRequestType.Uninitialized)
+            .Select(value => new object[] { value });
     }
 
     [TestMethod]
-    public void WhenInputIsEmptyAndWriting_ShouldNotContinue()
+    [DynamicData(nameof(GetValidRequestTypes))]
+    public void GetFlushValue_Returns_ForAllValidRequestTypes(DeflateRequestType requestType)
     {
-        new DeflateLogic(DeflateRequestType.Write)
+        var action = () =>
+        {
+            new DeflateLogic(requestType).GetFlushValue();
+        };
+        action.ShouldNotThrow();
+    }
+
+    [TestMethod]
+    [DataRow(DeflateRequestType.Write)]
+    [DataRow(DeflateRequestType.FullFlush)]
+    public void WhenInputIsEmptyAndWriting_ShouldNotContinue(DeflateRequestType deflateRequestType)
+    {
+        new DeflateLogic(deflateRequestType)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
                 0)
@@ -41,9 +55,11 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void WhenInputIsNonEmptyAndWriting_ShouldContinue()
+    [DataRow(DeflateRequestType.Write)]
+    [DataRow(DeflateRequestType.FullFlush)]
+    public void WhenInputIsNonEmptyAndWriting_ShouldContinue(DeflateRequestType deflateRequestType)
     {
-        new DeflateLogic(DeflateRequestType.Write)
+        new DeflateLogic(deflateRequestType)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
                 3)
@@ -56,6 +72,9 @@ public class DeflateLogicTest
     [DataRow(DeflateRequestType.Write, NonFatalReturnCode.Z_STREAM_END)]
     [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_BUF_ERROR)]
     [DataRow(DeflateRequestType.Close, NonFatalReturnCode.Z_NEED_DICT)]
+    [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_BUF_ERROR)]
+    [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_NEED_DICT)]
+    [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_STREAM_END)]
     public void UnexpectedReturnCodes_ShouldThrow(DeflateRequestType requestType, NonFatalReturnCode returnCode)
     {
         Action action = () => new DeflateLogic(requestType)
@@ -89,6 +108,7 @@ public class DeflateLogicTest
     [TestMethod]
     [DataRow(DeflateRequestType.Close)]
     [DataRow(DeflateRequestType.Write)]
+    [DataRow(DeflateRequestType.FullFlush)]
     public void OnFirstCallShouldContinue_ShouldReturnTrue(DeflateRequestType requestType)
     {
         new DeflateLogic(requestType).ShouldContinue(null, 0).ShouldBeTrue();

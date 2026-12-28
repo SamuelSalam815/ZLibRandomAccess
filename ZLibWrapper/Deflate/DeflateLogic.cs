@@ -12,6 +12,7 @@ public readonly record struct DeflateLogic(DeflateRequestType RequestType)
         {
             DeflateRequestType.Write => ZFlushValue.Z_NO_FLUSH,
             DeflateRequestType.Close => ZFlushValue.Z_FINISH,
+            DeflateRequestType.FullFlush => ZFlushValue.Z_FULL_FLUSH,
             _ => throw UnhandledRequestTypeException()
         };
     }
@@ -27,7 +28,7 @@ public readonly record struct DeflateLogic(DeflateRequestType RequestType)
 
         switch (RequestType)
         {
-            case DeflateRequestType.Write:
+            case DeflateRequestType.Write or DeflateRequestType.FullFlush:
                 if (returnCode is not NonFatalReturnCode.Z_OK)
                 {
                     ThrowOnUnhandledReturnCode(returnCode.Value);
