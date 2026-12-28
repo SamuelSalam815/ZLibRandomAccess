@@ -18,6 +18,8 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 
     private bool _isDisposed;
 
+    public int DeflateBlockBoundaryCount { get; private set; } = 0;
+
     public GZipDecompressionStream(Stream inputStream, bool leaveOpen = false) : base(leaveOpen)
     {
         ArgumentNullException.ThrowIfNull(inputStream);
@@ -76,6 +78,7 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
                     outputBytesProduced,
                     inputBytesAvailableBefore,
                     _inputBytesAvailable);
+                DeflateBlockBoundaryCount += logic.GetBlockBoundaryIncrement(_stream.Stream->_zDataType);
             }
 
             return outputBytesProduced;

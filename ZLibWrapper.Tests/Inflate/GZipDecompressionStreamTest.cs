@@ -178,6 +178,15 @@ public class GZipDecompressionStreamTest
         Should.NotThrow(() => reader.Dispose());
     }
 
+    [TestMethod]
+    public void DeflateBlockBoundaryCount_IsTheExpectedValue_AfterDecompressingData()
+    {
+        using var reader = new GZipDecompressionStream(new MemoryStream(Compress(
+            [.. "Hello, World!"u8])));
+        reader.CopyTo(Stream.Null);
+        reader.DeflateBlockBoundaryCount.ShouldBe(2);
+    }
+
     private static byte[] Compress(byte[] input)
     {
         using var output = new MemoryStream();
