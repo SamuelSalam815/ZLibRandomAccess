@@ -17,19 +17,26 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void Read_ReturnsZero_WhenMemberIsEmpty()
     {
+        const int emptyMemberReadSize = 4;
         using var reader = new GZipDecompressionStream(new MemoryStream(Compress([])));
 
-        reader.Read(new byte[4], 0, 4).ShouldBe(0);
+        reader.Read(new byte[emptyMemberReadSize], 0, emptyMemberReadSize).ShouldBe(0);
     }
 
     [TestMethod]
     public void Read_ReturnsPayload_WhenInputArrivesInShortReads()
     {
-        var expected = Enumerable.Range(0, 100_000).Select(index => (byte)(index * 31)).ToArray();
-        using var input = new ShortReadStream(Compress(expected), 3);
+        const int largePayloadLength = 100_000;
+        const int largePayloadByteStride = 31;
+        const int shortReadInputSize = 3;
+        const int smallOutputBufferSize = 17;
+        var expected = Enumerable.Range(0, largePayloadLength)
+            .Select(index => (byte)(index * largePayloadByteStride))
+            .ToArray();
+        using var input = new ShortReadStream(Compress(expected), shortReadInputSize);
         using var reader = new GZipDecompressionStream(input);
         using var output = new MemoryStream();
-        var buffer = new byte[17];
+        var buffer = new byte[smallOutputBufferSize];
 
         int bytesRead;
         while ((bytesRead = reader.Read(buffer, 0, buffer.Length)) > 0)
@@ -43,20 +50,28 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void Read_WritesOnlyWithinRequestedSegment_WhenOffsetIsNonZero()
     {
-        var expected = Enumerable.Range(0, 64).Select(index => (byte)(index * 17)).ToArray();
+        const int offsetPayloadLength = 64;
+        const int offsetPayloadByteStride = 17;
+        const int offsetBufferLength = 80;
+        const int segmentOffset = 7;
+        const byte untouchedByte = 0xCC;
+        var expected = Enumerable.Range(0, offsetPayloadLength)
+            .Select(index => (byte)(index * offsetPayloadByteStride))
+            .ToArray();
         using var reader = new GZipDecompressionStream(new MemoryStream(Compress(expected)));
-        var buffer = new byte[80];
+        var buffer = new byte[offsetBufferLength];
         var totalBytesRead = 0;
 
         while (totalBytesRead < expected.Length)
         {
-            Array.Fill(buffer, (byte)0xCC);
-            var bytesRead = reader.Read(buffer, 7, expected.Length);
+            Array.Fill(buffer, untouchedByte);
+            var bytesRead = reader.Read(buffer, segmentOffset, expected.Length);
 
             bytesRead.ShouldBeGreaterThan(0);
-            buffer[..7].ShouldAllBe(value => value == 0xCC);
-            buffer[7..(7 + bytesRead)].ShouldBe(expected[totalBytesRead..(totalBytesRead + bytesRead)]);
-            buffer[(7 + bytesRead)..].ShouldAllBe(value => value == 0xCC);
+            buffer[..segmentOffset].ShouldAllBe(value => value == untouchedByte);
+            buffer[segmentOffset..(segmentOffset + bytesRead)]
+                .ShouldBe(expected[totalBytesRead..(totalBytesRead + bytesRead)]);
+            buffer[(segmentOffset + bytesRead)..].ShouldAllBe(value => value == untouchedByte);
             totalBytesRead += bytesRead;
         }
     }
@@ -64,6 +79,7 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void Read_ReturnsFirstMemberOnly_WhenMembersAreConcatenated()
     {
+        const int endOfStream = -1;
         var first = "first member"u8.ToArray();
         var compressed = Compress(first).Concat(Compress(" and second member"u8.ToArray())).ToArray();
         using var reader = new GZipDecompressionStream(new MemoryStream(compressed));
@@ -72,8 +88,8 @@ public class GZipDecompressionStreamTest
         reader.CopyTo(output);
 
         output.ToArray().ShouldBe(first);
-        reader.ReadByte().ShouldBe(-1);
-        reader.ReadByte().ShouldBe(-1);
+        reader.ReadByte().ShouldBe(endOfStream);
+        reader.ReadByte().ShouldBe(endOfStream);
     }
 
     [TestMethod]
@@ -91,8 +107,9 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void Read_ThrowsInvalidData_WhenMemberIsTruncated()
     {
+        const int truncatedTrailerBytes = 2;
         var compressed = Compress("payload"u8.ToArray());
-        using var reader = new GZipDecompressionStream(new MemoryStream(compressed[..^2]));
+        using var reader = new GZipDecompressionStream(new MemoryStream(compressed[..^truncatedTrailerBytes]));
 
         Should.Throw<InvalidDataException>(() => reader.CopyTo(Stream.Null));
     }
@@ -100,8 +117,9 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void Read_ThrowsZLibException_WhenTrailerIsCorrupt()
     {
+        const byte trailerCorruptionMask = 0xff;
         var compressed = Compress("payload"u8.ToArray());
-        compressed[^1] ^= 0xff;
+        compressed[^1] ^= trailerCorruptionMask;
         using var reader = new GZipDecompressionStream(new MemoryStream(compressed));
 
         Should.Throw<ZLibException>(() => reader.CopyTo(Stream.Null));
@@ -181,10 +199,11 @@ public class GZipDecompressionStreamTest
     [TestMethod]
     public void DeflateBlockBoundaryCount_IsTheExpectedValue_AfterDecompressingData()
     {
+        const int expectedBlockBoundaryCount = 2;
         using var reader = new GZipDecompressionStream(new MemoryStream(Compress(
             [.. "Hello, World!"u8])));
         reader.CopyTo(Stream.Null);
-        reader.DeflateBlockBoundaryCount.ShouldBe(2);
+        reader.DeflateBlockBoundaryCount.ShouldBe(expectedBlockBoundaryCount);
     }
 
     private static byte[] Compress(byte[] input)

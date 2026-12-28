@@ -76,15 +76,18 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void Write_ProducesDecompressiblePayload_WhenWrittenInSmallChunks()
     {
-        var expected = new byte[100_000];
-        new Random(42).NextBytes(expected);
+        const int payloadLength = 100_000;
+        const int randomSeed = 42;
+        const int chunkSize = 17;
+        var expected = new byte[payloadLength];
+        new Random(randomSeed).NextBytes(expected);
         var compressed = new MemoryStream();
 
         using (var stream = new GZipCompressionStream(compressed, true))
         {
-            for (var offset = 0; offset < expected.Length; offset += 17)
+            for (var offset = 0; offset < expected.Length; offset += chunkSize)
             {
-                stream.Write(expected, offset, Math.Min(17, expected.Length - offset));
+                stream.Write(expected, offset, Math.Min(chunkSize, expected.Length - offset));
             }
         }
 
@@ -95,15 +98,20 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void Write_ReadsOnlyWithinRequestedSegment_WhenOffsetIsNonZero()
     {
-        var expected = Enumerable.Range(0, 64).Select(index => (byte)(index * 17)).ToArray();
-        var buffer = new byte[80];
-        Array.Fill(buffer, (byte)0xCC);
-        expected.CopyTo(buffer, 7);
+        const int payloadLength = 64;
+        const int payloadByteStride = 17;
+        const int bufferLength = 80;
+        const int segmentOffset = 7;
+        const byte untouchedByte = 0xCC;
+        var expected = Enumerable.Range(0, payloadLength).Select(index => (byte)(index * payloadByteStride)).ToArray();
+        var buffer = new byte[bufferLength];
+        Array.Fill(buffer, untouchedByte);
+        expected.CopyTo(buffer, segmentOffset);
         var compressed = new MemoryStream();
 
         using (var stream = new GZipCompressionStream(compressed, true))
         {
-            stream.Write(buffer, 7, expected.Length);
+            stream.Write(buffer, segmentOffset, expected.Length);
         }
 
         compressed.Position = 0;
