@@ -108,6 +108,9 @@ public class InflateLogicTest
 
     [TestMethod]
     [DataRow(1, ZDataType.Z_END_OF_BLOCK, 1)]
+    [DataRow(0, ZDataType.Z_END_OF_BLOCK, 0)]
+    [DataRow(45, ZDataType.Z_TEXT, 0)]
+    [DataRow(45, (ZDataType)13 | ZDataType.Z_END_OF_BLOCK, 1)]
     public void GetBlockIncrement_ReturnsExpectedValue(int outputBytesProduced, ZDataType streamDataType, int expectedIncrement)
     {
         new InflateLogic()

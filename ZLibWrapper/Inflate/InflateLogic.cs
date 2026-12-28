@@ -41,6 +41,8 @@ public class InflateLogic
 
     public int GetBlockCountIncrement(int outputBytesProduced, ZDataType streamDataType)
     {
-        throw new NotImplementedException();
+        var shouldIncrement = outputBytesProduced > 0 &&
+                              streamDataType.HasFlag(ZDataType.Z_END_OF_BLOCK);
+        return shouldIncrement ? 1 : 0;
     }
 }
