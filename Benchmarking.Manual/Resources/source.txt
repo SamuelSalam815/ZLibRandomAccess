@@ -1,0 +1,2 @@
+﻿enwiki9.zip | https://mattmahoney.net/dc/enwik9.zip
+enwiki9.gzip | enwiki9.zip recompressed into gzip format
