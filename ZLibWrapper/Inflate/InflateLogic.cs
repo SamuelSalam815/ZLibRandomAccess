@@ -38,4 +38,9 @@ public class InflateLogic
     {
         return returnCode is NonFatalReturnCode.Z_STREAM_END;
     }
+
+    public int GetBlockCountIncrement(int outputBytesProduced, ZDataType streamDataType)
+    {
+        throw new NotImplementedException();
+    }
 }

@@ -3,6 +3,7 @@ using System.IO;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
+using ZLibBindings.Constants;
 using ZLibWrapper.Extensions;
 using ZLibWrapper.Inflate;
 
@@ -105,4 +106,12 @@ public class InflateLogicTest
             .ShouldBeFalse();
     }
 
+    [TestMethod]
+    [DataRow(1, ZDataType.Z_END_OF_BLOCK, 1)]
+    public void GetBlockIncrement_ReturnsExpectedValue(int outputBytesProduced, ZDataType streamDataType, int expectedIncrement)
+    {
+        new InflateLogic()
+            .GetBlockCountIncrement(outputBytesProduced, streamDataType)
+            .ShouldBe(expectedIncrement);
+    }
 }
