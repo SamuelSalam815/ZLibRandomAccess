@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
@@ -12,193 +11,74 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(FullFlushAccessPointSpacer))]
 public class FullFlushAccessPointSpacerTest
 {
-    private FullFlushAccessPointSpacer CreateSut(int interval = 1) =>
-        new(interval);
-
     [TestMethod]
-    [DataRow(0, DisplayName = "zero interval")]
-    [DataRow(-1, DisplayName = "negative interval")]
-    [DataRow(int.MinValue, DisplayName = "minimum interval")]
-    public void Constructor_ThrowsArgumentOutOfRange_WhenIntervalIsNotPositive(
-        int interval)
+    [DataRow(0, 0, 1, DisplayName = "zero interval")]
+    [DataRow(-1, 0, 1, DisplayName = "negative interval")]
+    [DataRow(10, -1, 1, DisplayName = "negative bytes read")]
+    [DataRow(10, 10, 1, DisplayName = "bytes read equals the interval")]
+    [DataRow(10, 11, 1, DisplayName = "bytes read exceeds the interval")]
+    [DataRow(10, 0, -1, DisplayName = "negative available bytes")]
+    public void NextChunk_ThrowsArgumentOutOfRange_WhenArgumentIsOutOfRange(
+        int interval,
+        int bytesReadSinceAccessPoint,
+        int bytesAvailable)
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => CreateSut(interval));
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => FullFlushAccessPointSpacer.NextChunk(
+                interval,
+                bytesReadSinceAccessPoint,
+                bytesAvailable));
     }
 
     [TestMethod]
-    [DataRow(-1, 5, 0, DisplayName = "negative offset")]
-    [DataRow(int.MinValue, 5, 0, DisplayName = "minimum offset")]
-    [DataRow(0, -1, 0, DisplayName = "negative count")]
-    [DataRow(0, int.MinValue, 0, DisplayName = "minimum count")]
-    [DataRow(
-        0,
-        5,
-        -1,
-        DisplayName = "negative bytes written since last access point")]
-    [DataRow(
-        0,
-        5,
-        int.MinValue,
-        DisplayName = "minimum bytes written since last access point")]
-    public void DecidePumps_ThrowsArgumentOutOfRange_WhenAnyArgumentIsNegative(
-        int offset,
-        int count,
-        int bytesWrittenSinceLastAccessPoint)
+    [DataRow(10, 0, 4, 4, DeflateRequestType.Write, 4, DisplayName = "partway into an interval")]
+    [DataRow(10, 4, 4, 4, DeflateRequestType.Write, 8, DisplayName = "continues an interval")]
+    [DataRow(10, 8, 4, 2, DeflateRequestType.FullFlush, 0, DisplayName = "stops at the access point")]
+    [DataRow(10, 0, 10, 10, DeflateRequestType.FullFlush, 0, DisplayName = "fills an interval exactly")]
+    [DataRow(10, 9, 1, 1, DeflateRequestType.FullFlush, 0, DisplayName = "reads the last byte")]
+    [DataRow(10, 0, 25, 10, DeflateRequestType.FullFlush, 0, DisplayName = "takes one interval of a long write")]
+    [DataRow(10, 3, 0, 0, DeflateRequestType.Write, 3, DisplayName = "nothing available")]
+    public void NextChunk_ReturnsChunkUpToNextAccessPoint(
+        int interval,
+        int bytesReadSinceAccessPoint,
+        int bytesAvailable,
+        int expectedByteCount,
+        DeflateRequestType expectedRequestType,
+        int expectedBytesReadSinceAccessPoint)
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => CreateSut()
-            .DecidePumps(
-                offset,
-                count,
-                bytesWrittenSinceLastAccessPoint,
-                out _,
-                out _));
+        FullFlushAccessPointSpacer
+            .NextChunk(interval, bytesReadSinceAccessPoint, bytesAvailable)
+            .ShouldBe(new PumpChunk(
+                expectedByteCount,
+                expectedRequestType,
+                expectedBytesReadSinceAccessPoint));
     }
 
     [TestMethod]
-    public void
-        DecidePumps_DoesNotThrowArgumentOutOfRange_WhenAllArgumentsAreZero()
+    [Timeout(1000)]
+    public void NextChunk_SplitsAtEveryAccessPoint_WhenBytesReadIsFedBack()
     {
-        Should.NotThrow(() => CreateSut().DecidePumps(0, 0, 0, out _, out _));
-    }
+        const int interval = 10;
+        var chunks = new List<(int ByteCount, DeflateRequestType RequestType)>();
+        var bytesReadSinceAccessPoint = 0;
 
-    [TestMethod]
-    [DataRow(0, 1, 2, 3)]
-    [DataRow(10, 1, 2, 3)]
-    [DataRow(10, 1, 18, 20)]
-    [DataRow(10, 0, 20, 20)]
-    public void DecidePumps_ReturnsFalse_WhenAccessPointIsNotRequired(
-        int offset,
-        int count,
-        int bytesSinceLastAccessPoint,
-        int accessPointInterval)
-    {
-        CreateSut(accessPointInterval)
-            .DecidePumps(offset, count, bytesSinceLastAccessPoint, out var firstPump, out var secondPump)
-            .ShouldBeFalse();
-        firstPump.ShouldBe(new PumpArguments(offset, count, DeflateRequestType.Write));
-        secondPump.ShouldBeNull();
-    }
-
-    public static IEnumerable<TestDataRow<AccessPointTestCase>>
-        GetAccessPointTestCases()
-    {
-        // A write that crosses the interval is split into a FullFlush pump
-        // that ends exactly on the interval, then a Write pump for the rest.
-        yield return new TestDataRow<AccessPointTestCase>(
-            new AccessPointTestCase(
-                Offset: 0,
-                Count: 10,
-                BytesSinceLastAccessPoint: 0,
-                AccessPointInterval: 5,
-                ExpectedFirstPump: new PumpArguments(0, 5, DeflateRequestType.FullFlush),
-                ExpectedSecondPump: new PumpArguments(5, 5, DeflateRequestType.Write)))
+        for (var remaining = 25; remaining > 0;)
         {
-            DisplayName = "write from the start of an interval crosses it",
-        };
-        yield return new TestDataRow<AccessPointTestCase>(
-            new AccessPointTestCase(
-                Offset: 10,
-                Count: 4,
-                BytesSinceLastAccessPoint: 18,
-                AccessPointInterval: 20,
-                ExpectedFirstPump: new PumpArguments(10, 2, DeflateRequestType.FullFlush),
-                ExpectedSecondPump: new PumpArguments(12, 2, DeflateRequestType.Write)))
-        {
-            DisplayName = "write from mid interval crosses it at a non-zero offset",
-        };
-        yield return new TestDataRow<AccessPointTestCase>(
-            new AccessPointTestCase(
-                Offset: 0,
-                Count: 21,
-                BytesSinceLastAccessPoint: 0,
-                AccessPointInterval: 20,
-                ExpectedFirstPump: new PumpArguments(0, 20, DeflateRequestType.FullFlush),
-                ExpectedSecondPump: new PumpArguments(20, 1, DeflateRequestType.Write)))
-        {
-            DisplayName = "write overshoots the interval by one byte",
-        };
-        yield return new TestDataRow<AccessPointTestCase>(
-            new AccessPointTestCase(
-                Offset: 3,
-                Count: 1,
-                BytesSinceLastAccessPoint: 20,
-                AccessPointInterval: 20,
-                ExpectedFirstPump: new PumpArguments(3, 0, DeflateRequestType.FullFlush),
-                ExpectedSecondPump: new PumpArguments(3, 1, DeflateRequestType.Write)))
-        {
-            DisplayName = "interval already full flushes before any bytes",
-        };
-    }
+            var chunk = FullFlushAccessPointSpacer.NextChunk(
+                interval,
+                bytesReadSinceAccessPoint,
+                remaining);
+            bytesReadSinceAccessPoint = chunk.BytesReadSinceAccessPoint;
+            chunks.Add((chunk.ByteCount, chunk.RequestType));
+            remaining -= chunk.ByteCount;
+        }
 
-    [TestMethod]
-    [DataRow(0, 1, 21, 20, DisplayName = "one byte past the interval")]
-    [DataRow(0, 0, 21, 20, DisplayName = "past the interval with empty write")]
-    [DataRow(0, 10, 25, 20, DisplayName = "write after being well past the interval")]
-    public void DecidePumps_ThrowsArgumentOutOfRange_WhenBytesSinceLastAccessPointExceedsInterval(
-        int offset,
-        int count,
-        int bytesSinceLastAccessPoint,
-        int accessPointInterval)
-    {
-        Should.Throw<ArgumentOutOfRangeException>(() => CreateSut(accessPointInterval)
-            .DecidePumps(
-                offset,
-                count,
-                bytesSinceLastAccessPoint,
-                out _,
-                out _));
+        chunks.ShouldBe(
+        [
+            (10, DeflateRequestType.FullFlush),
+            (10, DeflateRequestType.FullFlush),
+            (5, DeflateRequestType.Write),
+        ]);
+        bytesReadSinceAccessPoint.ShouldBe(5);
     }
-
-    [TestMethod]
-    [DataRow(
-        0,
-        1,
-        int.MaxValue,
-        int.MaxValue,
-        DisplayName = "bytes written plus count overflows")]
-    [DataRow(
-        int.MaxValue,
-        2,
-        0,
-        1,
-        DisplayName = "second pump offset overflows")]
-    public void DecidePumps_ThrowsOverflow_WhenArithmeticExceedsInt(
-        int offset,
-        int count,
-        int bytesSinceLastAccessPoint,
-        int accessPointInterval)
-    {
-        Should.Throw<OverflowException>(() => CreateSut(accessPointInterval)
-            .DecidePumps(
-                offset,
-                count,
-                bytesSinceLastAccessPoint,
-                out _,
-                out _));
-    }
-
-    [TestMethod]
-    [DynamicData(nameof(GetAccessPointTestCases))]
-    public void DecidePumps_ReturnsTrueAndSplitsWrite_WhenAccessPointIsRequired(
-        AccessPointTestCase testCase)
-    {
-        CreateSut(testCase.AccessPointInterval)
-            .DecidePumps(
-                testCase.Offset,
-                testCase.Count,
-                testCase.BytesSinceLastAccessPoint,
-                out var firstPump,
-                out var secondPump)
-            .ShouldBeTrue();
-        firstPump.ShouldBe(testCase.ExpectedFirstPump);
-        secondPump.ShouldBe(testCase.ExpectedSecondPump);
-    }
-
-    public record AccessPointTestCase(
-        int Offset,
-        int Count,
-        int BytesSinceLastAccessPoint,
-        int AccessPointInterval,
-        PumpArguments ExpectedFirstPump,
-        PumpArguments ExpectedSecondPump);
 }

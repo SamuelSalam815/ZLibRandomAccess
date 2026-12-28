@@ -1,57 +1,42 @@
-﻿using System.Diagnostics.CodeAnalysis;
-
 namespace ZLibWrapper.Deflate;
 
-public record FullFlushAccessPointSpacer
+public static class FullFlushAccessPointSpacer
 {
-    public int AccessPointByteInterval { get; set; }
-
-    public FullFlushAccessPointSpacer(int AccessPointByteInterval)
+    /// <summary>
+    /// Decides how many of the <paramref name="bytesAvailable"/> bytes to pump
+    /// before the next access point, and whether that pump writes the access
+    /// point.
+    /// </summary>
+    /// <param name="accessPointByteInterval">
+    /// Uncompressed bytes between access points.
+    /// </param>
+    /// <param name="bytesReadSinceAccessPoint">
+    /// <see cref="PumpChunk.BytesReadSinceAccessPoint"/> from the previous
+    /// call, or 0 for the first call. Must be less than the interval.
+    /// </param>
+    /// <param name="bytesAvailable">Bytes the caller still has to pump.</param>
+    public static PumpChunk NextChunk(
+        int accessPointByteInterval,
+        int bytesReadSinceAccessPoint,
+        int bytesAvailable)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(AccessPointByteInterval);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            accessPointByteInterval);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytesReadSinceAccessPoint);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(
+            bytesReadSinceAccessPoint,
+            accessPointByteInterval);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytesAvailable);
 
-        this.AccessPointByteInterval = AccessPointByteInterval;
-    }
-
-    public bool DecidePumps(
-        int initialOffset,
-        int byteWriteCount,
-        int bytesWrittenSinceLastAccessPoint,
-        out PumpArguments first,
-        [NotNullWhen(true)] out PumpArguments? second)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(initialOffset);
-        ArgumentOutOfRangeException.ThrowIfNegative(byteWriteCount);
-        ArgumentOutOfRangeException.ThrowIfNegative(
-            bytesWrittenSinceLastAccessPoint);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(
-            bytesWrittenSinceLastAccessPoint,
-            AccessPointByteInterval);
-
-        checked
-        {
-            var byteOverflowCount = bytesWrittenSinceLastAccessPoint +
-                byteWriteCount - AccessPointByteInterval;
-
-            if (byteOverflowCount <= 0)
-            {
-                first = new PumpArguments(
-                    initialOffset,
-                    byteWriteCount,
-                    DeflateRequestType.Write);
-                second = null;
-                return false;
-            }
-
-            first = new PumpArguments(
-                initialOffset,
-                byteWriteCount - byteOverflowCount,
-                DeflateRequestType.FullFlush);
-            second = new PumpArguments(
-                initialOffset + first.Count,
-                byteOverflowCount,
-                DeflateRequestType.Write);
-            return true;
-        }
+        var byteCount = Math.Min(
+            bytesAvailable,
+            accessPointByteInterval - bytesReadSinceAccessPoint);
+        var bytesReadAfterChunk = bytesReadSinceAccessPoint + byteCount;
+        return bytesReadAfterChunk == accessPointByteInterval
+            ? new PumpChunk(byteCount, DeflateRequestType.FullFlush, 0)
+            : new PumpChunk(
+                byteCount,
+                DeflateRequestType.Write,
+                bytesReadAfterChunk);
     }
 }
