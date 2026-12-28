@@ -131,6 +131,34 @@ public class FullFlushAccessPointSpacerTest
     }
 
     [TestMethod]
+    [DataRow(
+        0,
+        1,
+        int.MaxValue,
+        1,
+        DisplayName = "bytes written plus count overflows")]
+    [DataRow(
+        int.MaxValue,
+        2,
+        0,
+        1,
+        DisplayName = "second pump offset overflows")]
+    public void DecidePumps_ThrowsOverflow_WhenArithmeticExceedsInt(
+        int offset,
+        int count,
+        int bytesSinceLastAccessPoint,
+        int accessPointInterval)
+    {
+        Should.Throw<OverflowException>(() => CreateSut(accessPointInterval)
+            .DecidePumps(
+                offset,
+                count,
+                bytesSinceLastAccessPoint,
+                out _,
+                out _));
+    }
+
+    [TestMethod]
     [DynamicData(nameof(GetAccessPointTestCases))]
     public void DecidePumps_ReturnsTrueAndSplitsWrite_WhenAccessPointIsRequired(
         AccessPointTestCase testCase)

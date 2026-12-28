@@ -42,27 +42,31 @@ public record FullFlushAccessPointSpacer
         ThrowIfNegative(initialOffset);
         ThrowIfNegative(byteWriteCount);
         ThrowIfNegative(bytesWrittenSinceLastAccessPoint);
-        var byteOverflowCount = bytesWrittenSinceLastAccessPoint +
-            byteWriteCount - AccessPointByteInterval;
 
-        if (byteOverflowCount <= 0)
+        checked
         {
+            var byteOverflowCount = bytesWrittenSinceLastAccessPoint +
+                byteWriteCount - AccessPointByteInterval;
+
+            if (byteOverflowCount <= 0)
+            {
+                first = new PumpArguments(
+                    initialOffset,
+                    byteWriteCount,
+                    DeflateRequestType.Write);
+                second = null;
+                return false;
+            }
+
             first = new PumpArguments(
                 initialOffset,
-                byteWriteCount,
+                byteWriteCount - byteOverflowCount,
+                DeflateRequestType.FullFlush);
+            second = new PumpArguments(
+                initialOffset + first.Count,
+                byteOverflowCount,
                 DeflateRequestType.Write);
-            second = null;
-            return false;
+            return true;
         }
-
-        first = new PumpArguments(
-            initialOffset,
-            byteWriteCount - byteOverflowCount,
-            DeflateRequestType.FullFlush);
-        second = new PumpArguments(
-            initialOffset + first.Count,
-            byteOverflowCount,
-            DeflateRequestType.Write);
-        return true;
     }
 }
