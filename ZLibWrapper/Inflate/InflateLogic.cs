@@ -5,7 +5,7 @@ namespace ZLibWrapper.Inflate;
 
 public class InflateLogic
 {
-    public ZFlushValue GetFlushValue() => ZFlushValue.Z_NO_FLUSH;
+    public ZFlushValue GetFlushValue() => ZFlushValue.Z_BLOCK;
 
     public bool ShouldContinue(
         bool inputEnded,
