@@ -131,11 +131,30 @@ public class FullFlushAccessPointSpacerTest
     }
 
     [TestMethod]
+    [DataRow(0, 1, 21, 20, DisplayName = "one byte past the interval")]
+    [DataRow(0, 0, 21, 20, DisplayName = "past the interval with empty write")]
+    [DataRow(0, 10, 25, 20, DisplayName = "write after being well past the interval")]
+    public void DecidePumps_ThrowsArgumentOutOfRange_WhenBytesSinceLastAccessPointExceedsInterval(
+        int offset,
+        int count,
+        int bytesSinceLastAccessPoint,
+        int accessPointInterval)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => CreateSut(accessPointInterval)
+            .DecidePumps(
+                offset,
+                count,
+                bytesSinceLastAccessPoint,
+                out _,
+                out _));
+    }
+
+    [TestMethod]
     [DataRow(
         0,
         1,
         int.MaxValue,
-        1,
+        int.MaxValue,
         DisplayName = "bytes written plus count overflows")]
     [DataRow(
         int.MaxValue,

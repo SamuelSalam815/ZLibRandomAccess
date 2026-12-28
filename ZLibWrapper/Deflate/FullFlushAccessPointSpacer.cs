@@ -42,6 +42,13 @@ public record FullFlushAccessPointSpacer
         ThrowIfNegative(initialOffset);
         ThrowIfNegative(byteWriteCount);
         ThrowIfNegative(bytesWrittenSinceLastAccessPoint);
+        if (bytesWrittenSinceLastAccessPoint > AccessPointByteInterval)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(bytesWrittenSinceLastAccessPoint),
+                $"{nameof(bytesWrittenSinceLastAccessPoint)} must not exceed " +
+                nameof(AccessPointByteInterval));
+        }
 
         checked
         {
