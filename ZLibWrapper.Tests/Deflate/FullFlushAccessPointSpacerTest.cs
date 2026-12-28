@@ -17,17 +17,17 @@ public class FullFlushAccessPointSpacerTest
     [DataRow(10, -1, 1, DisplayName = "negative bytes read")]
     [DataRow(10, 10, 1, DisplayName = "bytes read equals the interval")]
     [DataRow(10, 11, 1, DisplayName = "bytes read exceeds the interval")]
-    [DataRow(10, 0, -1, DisplayName = "negative available bytes")]
-    public void NextChunk_ThrowsArgumentOutOfRange_WhenArgumentIsOutOfRange(
+    [DataRow(10, 0, -1, DisplayName = "negative pending bytes")]
+    public void DecideNextChunk_ThrowsArgumentOutOfRange_WhenArgumentIsOutOfRange(
         int interval,
         int bytesReadSinceAccessPoint,
-        int bytesAvailable)
+        int bytesPending)
     {
         Should.Throw<ArgumentOutOfRangeException>(
-            () => FullFlushAccessPointSpacer.NextChunk(
+            () => FullFlushAccessPointSpacer.DecideNextChunk(
                 interval,
                 bytesReadSinceAccessPoint,
-                bytesAvailable));
+                bytesPending));
     }
 
     [TestMethod]
@@ -37,17 +37,17 @@ public class FullFlushAccessPointSpacerTest
     [DataRow(10, 0, 10, 10, DeflateRequestType.FullFlush, 0, DisplayName = "fills an interval exactly")]
     [DataRow(10, 9, 1, 1, DeflateRequestType.FullFlush, 0, DisplayName = "reads the last byte")]
     [DataRow(10, 0, 25, 10, DeflateRequestType.FullFlush, 0, DisplayName = "takes one interval of a long write")]
-    [DataRow(10, 3, 0, 0, DeflateRequestType.Write, 3, DisplayName = "nothing available")]
-    public void NextChunk_ReturnsChunkUpToNextAccessPoint(
+    [DataRow(10, 3, 0, 0, DeflateRequestType.Write, 3, DisplayName = "nothing pending")]
+    public void DecideNextChunk_ReturnsChunkUpToNextAccessPoint(
         int interval,
         int bytesReadSinceAccessPoint,
-        int bytesAvailable,
+        int bytesPending,
         int expectedByteCount,
         DeflateRequestType expectedRequestType,
         int expectedBytesReadSinceAccessPoint)
     {
         FullFlushAccessPointSpacer
-            .NextChunk(interval, bytesReadSinceAccessPoint, bytesAvailable)
+            .DecideNextChunk(interval, bytesReadSinceAccessPoint, bytesPending)
             .ShouldBe(new PumpChunk(
                 expectedByteCount,
                 expectedRequestType,
@@ -55,32 +55,32 @@ public class FullFlushAccessPointSpacerTest
     }
 
     [TestMethod]
-    [DataRow(25, 0, DisplayName = "takes everything available")]
-    [DataRow(0, 0, DisplayName = "nothing available")]
+    [DataRow(25, 0, DisplayName = "takes everything pending")]
+    [DataRow(0, 0, DisplayName = "nothing pending")]
     [DataRow(int.MaxValue, 0, DisplayName = "largest write")]
     [DataRow(25, 7, DisplayName = "ignores bytes read")]
-    public void NextChunk_ReturnsAllBytesAsWrite_WhenIntervalIsNull(
-        int bytesAvailable,
+    public void DecideNextChunk_ReturnsAllBytesAsWrite_WhenIntervalIsNull(
+        int bytesPending,
         int bytesReadSinceAccessPoint)
     {
         FullFlushAccessPointSpacer
-            .NextChunk(null, bytesReadSinceAccessPoint, bytesAvailable)
+            .DecideNextChunk(null, bytesReadSinceAccessPoint, bytesPending)
             .ShouldBe(new PumpChunk(
-                bytesAvailable,
+                bytesPending,
                 DeflateRequestType.Write,
                 0));
     }
 
     [TestMethod]
-    public void NextChunk_ThrowsArgumentOutOfRange_WhenIntervalIsNullAndAvailableBytesAreNegative()
+    public void DecideNextChunk_ThrowsArgumentOutOfRange_WhenIntervalIsNullAndPendingBytesAreNegative()
     {
         Should.Throw<ArgumentOutOfRangeException>(
-            () => FullFlushAccessPointSpacer.NextChunk(null, 0, -1));
+            () => FullFlushAccessPointSpacer.DecideNextChunk(null, 0, -1));
     }
 
     [TestMethod]
     [Timeout(1000)]
-    public void NextChunk_SplitsAtEveryAccessPoint_WhenBytesReadIsFedBack()
+    public void DecideNextChunk_SplitsAtEveryAccessPoint_WhenBytesReadIsFedBack()
     {
         const int interval = 10;
         var chunks = new List<(int ByteCount, DeflateRequestType RequestType)>();
@@ -88,7 +88,7 @@ public class FullFlushAccessPointSpacerTest
 
         for (var remaining = 25; remaining > 0;)
         {
-            var chunk = FullFlushAccessPointSpacer.NextChunk(
+            var chunk = FullFlushAccessPointSpacer.DecideNextChunk(
                 interval,
                 bytesReadSinceAccessPoint,
                 remaining);
