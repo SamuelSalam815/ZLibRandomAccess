@@ -335,6 +335,59 @@ public class GZipCompressionStreamTest
         output.Length.ShouldBe(lengthBeforeFailure);
     }
 
+    [TestMethod]
+    public void Flush_MakesWrittenBytesReadable_BeforeDispose()
+    {
+        var expected = RandomBytes(5000);
+        var compressed = new MemoryStream();
+        using var stream = new GZipCompressionStream(compressed, true);
+        stream.Write(expected, 0, expected.Length);
+
+        stream.Flush();
+
+        using var reader = new GZipStream(
+            new MemoryStream(compressed.ToArray()),
+            CompressionMode.Decompress);
+        var actual = new byte[expected.Length];
+        reader.ReadAtLeast(actual, actual.Length, false).ShouldBe(expected.Length);
+        actual.ShouldBe(expected);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(100)]
+    public void Flush_WritesNothing_WhenAllInputIsAlreadyFlushed(int? interval)
+    {
+        var expected = RandomBytes(100);
+        var compressed = new MemoryStream();
+        using (var stream = new GZipCompressionStream(compressed, true, interval))
+        {
+            stream.Write(expected, 0, expected.Length);
+            if (interval is null)
+            {
+                stream.Flush();
+            }
+
+            var flushedLength = compressed.Length;
+
+            stream.Flush();
+
+            compressed.Length.ShouldBe(flushedLength);
+        }
+
+        compressed.Position = 0;
+        Decompress(compressed).ShouldBe(expected);
+    }
+
+    [TestMethod]
+    public void Flush_ThrowsObjectDisposed_WhenStreamIsDisposed()
+    {
+        var stream = new GZipCompressionStream(new MemoryStream(), true);
+        stream.Dispose();
+
+        Should.Throw<ObjectDisposedException>(() => stream.Flush());
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)

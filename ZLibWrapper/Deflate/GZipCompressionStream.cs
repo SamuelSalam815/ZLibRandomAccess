@@ -20,6 +20,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private bool _hasLostOutput;
 
+    private bool _hasUnflushedInput;
+
     /// <summary>
     /// Raised after each full flush, once the compressed bytes up to the access
     /// point have been written to the output stream.
@@ -53,6 +55,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override void Flush()
     {
+        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
+        ThrowIfOutputWasLost();
+        // zlib reports Z_BUF_ERROR when a flush is repeated without new input.
+        if (_hasUnflushedInput)
+        {
+            Compress([], ZFlushValue.Z_SYNC_FLUSH);
+            _hasUnflushedInput = false;
+        }
+
         _outputStream.Flush();
     }
 
@@ -89,6 +100,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
             Compress(remaining.Slice(0, bytesToWrite), flushValue);
             _uncompressedBytesWritten += bytesToWrite;
+            _hasUnflushedInput = !isFullFlush;
             remaining = remaining.Slice(bytesToWrite);
 
             if (isFullFlush)
