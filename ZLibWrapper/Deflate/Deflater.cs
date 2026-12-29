@@ -100,6 +100,9 @@ internal sealed unsafe class Deflater : IDisposable
         do
         {
             result = DeflateIntoOutputBuffer([], ZFlushValue.Z_FINISH);
+            result.ReturnCode.AssertIsOneOf(
+                NonFatalReturnCode.Z_OK,
+                NonFatalReturnCode.Z_STREAM_END);
             WriteOutputBufferToStream(result);
         } while (result.ReturnCode is NonFatalReturnCode.Z_OK);
 

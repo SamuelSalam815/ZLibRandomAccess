@@ -27,6 +27,19 @@ public static unsafe class ZReturnCodeExtensions
         }
     }
 
+    public static void AssertIsOneOf(
+        this NonFatalReturnCode actual,
+        NonFatalReturnCode first,
+        NonFatalReturnCode second)
+    {
+        if (actual != first && actual != second)
+        {
+            throw new ZLibException(
+                $"Expected return code {first} or {second}",
+                (ZReturnCode)actual);
+        }
+    }
+
     public static NonFatalReturnCode GuardAgainstFatalErrors(
         this ZReturnCode returnCode,
         z_stream_s* streamState

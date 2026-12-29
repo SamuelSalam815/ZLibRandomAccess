@@ -117,6 +117,31 @@ public unsafe class ZReturnCodeExtensionsTest
         exception.Message.ShouldContain(expected.ToString());
     }
 
+    [TestMethod]
+    [DataRow(NonFatalReturnCode.Z_OK)]
+    [DataRow(NonFatalReturnCode.Z_STREAM_END)]
+    public void AssertIsOneOf_DoesNotThrow_WhenReturnCodeIsEither(NonFatalReturnCode returnCode)
+    {
+        var action = () => returnCode.AssertIsOneOf(
+            NonFatalReturnCode.Z_OK,
+            NonFatalReturnCode.Z_STREAM_END);
+
+        action.ShouldNotThrow();
+    }
+
+    [TestMethod]
+    public void AssertIsOneOf_ThrowsWithAllReturnCodes_WhenReturnCodeIsNeither()
+    {
+        var action = () => NonFatalReturnCode.Z_BUF_ERROR.AssertIsOneOf(
+            NonFatalReturnCode.Z_OK,
+            NonFatalReturnCode.Z_STREAM_END);
+
+        var exception = action.ShouldThrow<ZLibException>();
+        exception.ReturnCode.ShouldBe((ZReturnCode)NonFatalReturnCode.Z_BUF_ERROR);
+        exception.Message.ShouldContain(NonFatalReturnCode.Z_OK.ToString());
+        exception.Message.ShouldContain(NonFatalReturnCode.Z_STREAM_END.ToString());
+    }
+
     [TestCleanup]
     public void CleanUp()
     {
