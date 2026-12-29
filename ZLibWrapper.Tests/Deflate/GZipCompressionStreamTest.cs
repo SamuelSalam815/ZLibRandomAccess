@@ -405,6 +405,15 @@ public class GZipCompressionStreamTest
         }
     }
 
+    [TestMethod]
+    public void Position_ThrowsNotSupported_BecauseStreamCannotSeek()
+    {
+        using var stream = new GZipCompressionStream(new MemoryStream(), true);
+
+        Should.Throw<NotSupportedException>(() => stream.Position);
+        Should.Throw<NotSupportedException>(() => stream.Position = 1);
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)

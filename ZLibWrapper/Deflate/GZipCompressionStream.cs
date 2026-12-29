@@ -238,7 +238,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     public override bool CanSeek => false;
     public override bool CanWrite => !_stream.IsClosed;
     public override long Length => _outputStream.Length;
-    public override long Position { get; set; }
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
 
     protected override void OnDisposeAndNotLeavingOpen()
     {
