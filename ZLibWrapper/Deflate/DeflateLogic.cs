@@ -19,7 +19,8 @@ public readonly record struct DeflateLogic(DeflateRequestType RequestType)
 
     public bool ShouldContinue(
         NonFatalReturnCode? returnCode,
-        uint remainingInputBytes)
+        uint remainingInputBytes,
+        uint remainingOutputBytes)
     {
         if (returnCode is null)
         {
@@ -34,7 +35,7 @@ public readonly record struct DeflateLogic(DeflateRequestType RequestType)
                     ThrowOnUnhandledReturnCode(returnCode.Value);
                 }
 
-                return remainingInputBytes > 0;
+                return remainingInputBytes > 0 || remainingOutputBytes == 0;
             case DeflateRequestType.Close:
                 if (returnCode is not (NonFatalReturnCode.Z_OK
                     or NonFatalReturnCode.Z_STREAM_END))

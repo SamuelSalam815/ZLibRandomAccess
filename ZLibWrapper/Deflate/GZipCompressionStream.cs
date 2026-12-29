@@ -115,7 +115,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         {
             while (logic.ShouldContinue(
                        lastReturnCode,
-                       _stream.Stream->avail_in))
+                       _stream.Stream->avail_in,
+                       _stream.Stream->avail_out))
             {
                 _stream.SetOutputBuffer(outputBufferPtr, _outputBuffer.Length);
                 var flushValue = logic.GetFlushValue();

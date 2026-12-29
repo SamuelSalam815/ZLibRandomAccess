@@ -19,7 +19,7 @@ public class DeflateLogicTest
     public void DefaultConstructedInstance_ShouldThrow()
     {
         Action action1 = () => new DeflateLogic().GetFlushValue();
-        Action action2 = () => new DeflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 0);
+        Action action2 = () => new DeflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 0, 1);
         action1.ShouldThrow<InvalidOperationException>();
         action2.ShouldThrow<InvalidOperationException>();
     }
@@ -50,7 +50,8 @@ public class DeflateLogicTest
         new DeflateLogic(deflateRequestType)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
-                0)
+                0,
+                1)
             .ShouldBeFalse();
     }
 
@@ -62,7 +63,21 @@ public class DeflateLogicTest
         new DeflateLogic(deflateRequestType)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
-                3)
+                3,
+                1)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(DeflateRequestType.Write)]
+    [DataRow(DeflateRequestType.FullFlush)]
+    public void WhenOutputBufferIsFullAndWriting_ShouldContinue(DeflateRequestType deflateRequestType)
+    {
+        new DeflateLogic(deflateRequestType)
+            .ShouldContinue(
+                NonFatalReturnCode.Z_OK,
+                0,
+                0)
             .ShouldBeTrue();
     }
 
@@ -80,7 +95,8 @@ public class DeflateLogicTest
         Action action = () => new DeflateLogic(requestType)
             .ShouldContinue(
                 returnCode,
-                0);
+                0,
+                1);
 
         action.ShouldThrow<Exception>();
     }
@@ -91,7 +107,8 @@ public class DeflateLogicTest
         new DeflateLogic(DeflateRequestType.Close)
             .ShouldContinue(
                 NonFatalReturnCode.Z_OK,
-                0)
+                0,
+                1)
             .ShouldBeTrue();
     }
 
@@ -101,7 +118,8 @@ public class DeflateLogicTest
         new DeflateLogic(DeflateRequestType.Close)
             .ShouldContinue(
                 NonFatalReturnCode.Z_STREAM_END,
-                0)
+                0,
+                1)
             .ShouldBeFalse();
     }
 
@@ -111,6 +129,6 @@ public class DeflateLogicTest
     [DataRow(DeflateRequestType.FullFlush)]
     public void OnFirstCallShouldContinue_ShouldReturnTrue(DeflateRequestType requestType)
     {
-        new DeflateLogic(requestType).ShouldContinue(null, 0).ShouldBeTrue();
+        new DeflateLogic(requestType).ShouldContinue(null, 0, 1).ShouldBeTrue();
     }
 }
