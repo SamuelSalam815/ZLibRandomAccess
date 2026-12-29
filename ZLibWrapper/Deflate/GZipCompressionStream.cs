@@ -1,31 +1,18 @@
-﻿using ZLibBindings;
-using ZLibBindings.Constants;
-using ZLibWrapper.Extensions;
+﻿using ZLibBindings.Constants;
 
 namespace ZLibWrapper.Deflate;
 
-public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
+public class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
     private const int DefaultOutputBufferSize = 1024;
 
-    // zlib restarts a flush marker that fills the output buffer. A marker is five
-    // bytes, so a five byte buffer would make it restart forever. zlib.h asks for
-    // more than six.
-    private const int MinimumOutputBufferSize = 7;
-
-    private readonly ZStreamHandle _zlibState = new();
-
-    private readonly byte[] _outputBuffer;
+    private readonly Deflater _deflater;
 
     private readonly Stream _outputStream;
 
     private readonly int? _accessPointByteInterval;
 
     private long _uncompressedBytesWritten;
-
-    private long _compressedBytesWritten;
-
-    private bool _hasOutputFailed;
 
     /// <summary>
     /// Raised after each full flush, once the compressed bytes up to the access
@@ -54,26 +41,16 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
         }
 
-        ArgumentOutOfRangeException.ThrowIfLessThan(
-            outputBufferSize,
-            MinimumOutputBufferSize);
-
         _outputStream = outputStream;
-        _outputBuffer = new byte[outputBufferSize];
+        _deflater = new Deflater(outputStream, outputBufferSize);
         _accessPointByteInterval = accessPointByteInterval;
-        ZLibLowLevelBindings.deflateInit2(
-                _zlibState.Stream,
-                ZCompressionLevel.Z_DEFAULT_COMPRESSION,
-                ZDeflateCompressionMethod.Z_DEFLATED,
-                ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
-            .AssertIsOk();
     }
 
     public override void Write(byte[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        ThrowIfOutputFailed();
+        ObjectDisposedException.ThrowIf(_deflater.IsDisposed, this);
+        _deflater.ThrowIfOutputFailed();
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
@@ -85,7 +62,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                 ? ZFlushValue.Z_FULL_FLUSH
                 : ZFlushValue.Z_NO_FLUSH;
 
-            Compress(remaining.Slice(0, bytesToWrite), flushValue);
+            _deflater.Compress(remaining.Slice(0, bytesToWrite), flushValue);
             _uncompressedBytesWritten += bytesToWrite;
             remaining = remaining.Slice(bytesToWrite);
 
@@ -118,84 +95,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             this,
             new AccessPointOffset(
                 _uncompressedBytesWritten,
-                _compressedBytesWritten));
-    }
-
-    private void Compress(ReadOnlySpan<byte> input, ZFlushValue flushValue)
-    {
-        DeflateResult result;
-        do
-        {
-            result = DeflateOnce(input, flushValue);
-            result.ReturnCode.AssertIs(NonFatalReturnCode.Z_OK);
-            input = input.Slice(result.BytesConsumed);
-        } while (result.IsOutputBufferFull);
-    }
-
-    /// <summary>
-    /// Calls deflate with an empty output buffer and writes what it produced to
-    /// the output stream. It can fill the output buffer before it has consumed
-    /// all of <paramref name="input"/>.
-    /// </summary>
-    private DeflateResult DeflateOnce(
-        ReadOnlySpan<byte> input,
-        ZFlushValue flushValue)
-    {
-        // An event handler can dispose this stream during a write.
-        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        fixed (byte* inputPtr = input)
-        fixed (byte* outputPtr = _outputBuffer)
-        {
-            _zlibState.SetInputBuffer(inputPtr, input.Length);
-            _zlibState.SetOutputBuffer(outputPtr, _outputBuffer.Length);
-            var returnCode = ZLibLowLevelBindings
-                .deflate(_zlibState.Stream, flushValue)
-                .GuardAgainstFatalErrors(_zlibState.Stream);
-
-            var bytesConsumed = input.Length - _zlibState.UnusedInputBytes;
-            var bytesProduced = _outputBuffer.Length - _zlibState.UnusedOutputBytes;
-            WriteOutput(bytesProduced);
-            return new DeflateResult(
-                returnCode,
-                bytesConsumed,
-                IsOutputBufferFull: _zlibState.UnusedOutputBytes == 0);
-        }
-    }
-
-    private void WriteOutput(int byteCount)
-    {
-        try
-        {
-            _outputStream.Write(_outputBuffer, 0, byteCount);
-        }
-        catch
-        {
-            // zlib cannot produce these bytes again.
-            _hasOutputFailed = true;
-            throw;
-        }
-
-        _compressedBytesWritten += byteCount;
-    }
-
-    private readonly record struct DeflateResult(
-        NonFatalReturnCode ReturnCode,
-        int BytesConsumed,
-        bool IsOutputBufferFull);
-
-    private void ThrowIfOutputFailed()
-    {
-        if (_hasOutputFailed)
-        {
-            throw new InvalidOperationException(
-                "An earlier write to the output stream failed, so the compressed data is incomplete.");
-        }
+                _deflater.CompressedBytesWritten));
     }
 
     public override void Flush()
     {
-        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        ThrowIfOutputFailed();
+        ObjectDisposedException.ThrowIf(_deflater.IsDisposed, this);
+        _deflater.ThrowIfOutputFailed();
         // Input that zlib still holds stays there: a zlib flush would reduce
         // compression and make the output depend on when callers flush.
         _outputStream.Flush();
@@ -205,43 +111,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         try
         {
-            if (!_zlibState.IsClosed)
-            {
-                FinishAndReleaseStream();
-            }
+            _deflater.Dispose();
         }
         finally
         {
             base.Dispose(isDisposing);
         }
-    }
-
-    private void FinishAndReleaseStream()
-    {
-        try
-        {
-            // A gzip trailer would make incomplete data look complete.
-            if (!_hasOutputFailed)
-            {
-                Finish();
-            }
-        }
-        finally
-        {
-            ZLibLowLevelBindings.deflateEnd(_zlibState.Stream);
-            _zlibState.Dispose();
-        }
-    }
-
-    private void Finish()
-    {
-        NonFatalReturnCode returnCode;
-        do
-        {
-            returnCode = DeflateOnce([], ZFlushValue.Z_FINISH).ReturnCode;
-        } while (returnCode is NonFatalReturnCode.Z_OK);
-
-        returnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
     }
 
     protected override void OnDisposeAndNotLeavingOpen()
@@ -251,7 +126,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override bool CanRead => false;
     public override bool CanSeek => false;
-    public override bool CanWrite => !_zlibState.IsClosed;
+    public override bool CanWrite => !_deflater.IsDisposed;
     public override long Length => _outputStream.Length;
 
     public override long Position
