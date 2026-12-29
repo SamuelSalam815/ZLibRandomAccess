@@ -18,6 +18,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private long _compressedBytesWritten;
 
+    private bool _hasLostOutput;
+
     /// <summary>
     /// Raised after each full flush, once the compressed bytes up to the access
     /// point have been written to the output stream.
@@ -73,6 +75,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
+        ThrowIfOutputWasLost();
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
@@ -92,6 +95,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             {
                 OnAccessPointCreated();
             }
+        }
+    }
+
+    private void ThrowIfOutputWasLost()
+    {
+        if (_hasLostOutput)
+        {
+            throw new InvalidOperationException(
+                "An earlier write to the output stream failed, so the compressed data is incomplete.");
         }
     }
 
@@ -167,13 +179,28 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
             var bytesProduced =
                 _outputBuffer.Length - checked((int)_stream.Stream->avail_out);
-            _outputStream.Write(_outputBuffer, 0, bytesProduced);
-            _compressedBytesWritten += bytesProduced;
+            WriteOutput(bytesProduced);
             return new DeflateResult(
                 returnCode,
                 bytesConsumed,
                 IsOutputBufferFull: _stream.Stream->avail_out == 0);
         }
+    }
+
+    private void WriteOutput(int byteCount)
+    {
+        try
+        {
+            _outputStream.Write(_outputBuffer, 0, byteCount);
+        }
+        catch
+        {
+            // zlib cannot produce these bytes again.
+            _hasLostOutput = true;
+            throw;
+        }
+
+        _compressedBytesWritten += byteCount;
     }
 
     private readonly record struct DeflateResult(
@@ -211,7 +238,11 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         try
         {
-            Finish();
+            // A gzip trailer would make incomplete data look complete.
+            if (!_hasLostOutput)
+            {
+                Finish();
+            }
         }
         finally
         {

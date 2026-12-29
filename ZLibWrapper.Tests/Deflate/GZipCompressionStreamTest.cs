@@ -315,6 +315,26 @@ public class GZipCompressionStreamTest
         }
     }
 
+    [TestMethod]
+    public void Write_ThrowsInvalidOperation_WhenEarlierOutputWasLost()
+    {
+        const int interval = 100;
+        var payload = RandomBytes(interval);
+        var output = new FailingStream();
+        var stream = new GZipCompressionStream(output, true, interval);
+        stream.Write(payload, 0, payload.Length);
+        var lengthBeforeFailure = output.Length;
+
+        output.IsFailing = true;
+        Should.Throw<IOException>(() => stream.Write(payload, 0, payload.Length));
+        output.IsFailing = false;
+
+        Should.Throw<InvalidOperationException>(
+            () => stream.Write(payload, 0, payload.Length));
+        stream.Dispose();
+        output.Length.ShouldBe(lengthBeforeFailure);
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)
