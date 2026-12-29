@@ -52,64 +52,12 @@ internal sealed unsafe class Deflater : IDisposable
         DeflateResult result;
         do
         {
-            result = DeflateOnce(input, flushValue);
+            result = DeflateIntoOutputBuffer(input, flushValue);
             result.ReturnCode.AssertIs(NonFatalReturnCode.Z_OK);
-            input = input.Slice(result.BytesConsumed);
-        } while (result.IsOutputBufferFull);
+            WriteOutputBufferToStream(result);
+            input = input[result.BytesConsumed..];
+        } while (result.MayHaveMoreOutput);
     }
-
-    /// <summary>
-    /// Calls deflate with an empty output buffer and writes what it produced to
-    /// the output stream. It can fill the output buffer before it has consumed
-    /// all of <paramref name="input"/>.
-    /// </summary>
-    private DeflateResult DeflateOnce(
-        ReadOnlySpan<byte> input,
-        ZFlushValue flushValue)
-    {
-        // An access point event handler can dispose the stream during a write.
-        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        fixed (byte* inputPtr = input)
-        fixed (byte* outputPtr = _outputBuffer)
-        {
-            _zlibState.SetInputBuffer(inputPtr, input.Length);
-            _zlibState.SetOutputBuffer(outputPtr, _outputBuffer.Length);
-            var returnCode = ZLibLowLevelBindings
-                .deflate(_zlibState.Stream, flushValue)
-                .GuardAgainstFatalErrors(_zlibState.Stream);
-
-            var bytesConsumed = input.Length - _zlibState.UnusedInputBytes;
-            UncompressedBytesWritten += bytesConsumed;
-
-            var bytesProduced = _outputBuffer.Length - _zlibState.UnusedOutputBytes;
-            WriteOutput(bytesProduced);
-            return new DeflateResult(
-                returnCode,
-                bytesConsumed,
-                IsOutputBufferFull: _zlibState.UnusedOutputBytes == 0);
-        }
-    }
-
-    private void WriteOutput(int byteCount)
-    {
-        try
-        {
-            _outputStream.Write(_outputBuffer, 0, byteCount);
-        }
-        catch
-        {
-            // zlib cannot produce these bytes again.
-            _hasOutputFailed = true;
-            throw;
-        }
-
-        CompressedBytesWritten += byteCount;
-    }
-
-    private readonly record struct DeflateResult(
-        NonFatalReturnCode ReturnCode,
-        int BytesConsumed,
-        bool IsOutputBufferFull);
 
     public void ThrowIfOutputFailed()
     {
@@ -136,7 +84,7 @@ internal sealed unsafe class Deflater : IDisposable
             // A gzip trailer would make incomplete data look complete.
             if (!_hasOutputFailed)
             {
-                Finish();
+                WriteRemainingDataAndTrailer();
             }
         }
         finally
@@ -146,14 +94,65 @@ internal sealed unsafe class Deflater : IDisposable
         }
     }
 
-    private void Finish()
+    private void WriteRemainingDataAndTrailer()
     {
-        NonFatalReturnCode returnCode;
+        DeflateResult result;
         do
         {
-            returnCode = DeflateOnce([], ZFlushValue.Z_FINISH).ReturnCode;
-        } while (returnCode is NonFatalReturnCode.Z_OK);
+            result = DeflateIntoOutputBuffer([], ZFlushValue.Z_FINISH);
+            WriteOutputBufferToStream(result);
+        } while (result.ReturnCode is NonFatalReturnCode.Z_OK);
 
-        returnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
+        result.ReturnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
     }
+
+    /// <summary>
+    /// Calls deflate once and overwrites the output buffer. It can fill the output
+    /// buffer before it has consumed all of <paramref name="input"/>.
+    /// </summary>
+    private DeflateResult DeflateIntoOutputBuffer(
+        ReadOnlySpan<byte> input,
+        ZFlushValue flushValue)
+    {
+        // An access point event handler can dispose the stream during a write.
+        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
+        fixed (byte* inputPtr = input)
+        fixed (byte* outputPtr = _outputBuffer)
+        {
+            _zlibState.SetInputBuffer(inputPtr, input.Length);
+            _zlibState.SetOutputBuffer(outputPtr, _outputBuffer.Length);
+            var returnCode = ZLibLowLevelBindings
+                .deflate(_zlibState.Stream, flushValue)
+                .GuardAgainstFatalErrors(_zlibState.Stream);
+
+            return new DeflateResult(
+                returnCode,
+                BytesConsumed: input.Length - _zlibState.UnusedInputBytes,
+                BytesProduced: _outputBuffer.Length - _zlibState.UnusedOutputBytes,
+                MayHaveMoreOutput: _zlibState.UnusedOutputBytes == 0);
+        }
+    }
+
+    private void WriteOutputBufferToStream(DeflateResult result)
+    {
+        try
+        {
+            _outputStream.Write(_outputBuffer, 0, result.BytesProduced);
+        }
+        catch
+        {
+            // zlib cannot produce these bytes again.
+            _hasOutputFailed = true;
+            throw;
+        }
+
+        UncompressedBytesWritten += result.BytesConsumed;
+        CompressedBytesWritten += result.BytesProduced;
+    }
+
+    private readonly record struct DeflateResult(
+        NonFatalReturnCode ReturnCode,
+        int BytesConsumed,
+        int BytesProduced,
+        bool MayHaveMoreOutput);
 }
