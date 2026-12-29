@@ -264,6 +264,30 @@ public class GZipCompressionStreamTest
         Should.NotThrow(() => stream.Dispose());
     }
 
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void Write_ThrowsObjectDisposed_WhenStreamIsDisposed(int count)
+    {
+        var stream = new GZipCompressionStream(new MemoryStream(), true);
+        stream.Dispose();
+
+        Should.Throw<ObjectDisposedException>(
+            () => stream.Write(new byte[count], 0, count));
+    }
+
+    [TestMethod]
+    public void Write_ThrowsObjectDisposed_WhenEventHandlerDisposesStream()
+    {
+        const int interval = 10;
+        var payload = RandomBytes(2 * interval);
+        var stream = new GZipCompressionStream(new MemoryStream(), true, interval);
+        stream.AccessPointCreated += (_, _) => stream.Dispose();
+
+        Should.Throw<ObjectDisposedException>(
+            () => stream.Write(payload, 0, payload.Length));
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)

@@ -72,6 +72,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     public override void Write(byte[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
+        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
@@ -150,6 +151,8 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         ReadOnlySpan<byte> input,
         ZFlushValue flushValue)
     {
+        // An event handler can dispose this stream during a write.
+        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
         fixed (byte* inputPtr = input)
         fixed (byte* outputPtr = _outputBuffer)
         {
