@@ -6,7 +6,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
     private const int DefaultOutputBufferSize = 1024;
 
-    private readonly Deflater _deflater;
+    private readonly GZipDeflater _gzipDeflater;
 
     private readonly Stream _outputStream;
 
@@ -40,33 +40,33 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
 
         _outputStream = outputStream;
-        _deflater = new Deflater(outputStream, outputBufferSize);
+        _gzipDeflater = new GZipDeflater(outputStream, outputBufferSize);
         _accessPointByteInterval = accessPointByteInterval;
     }
 
     public override void Write(byte[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        ObjectDisposedException.ThrowIf(_deflater.IsDisposed, this);
-        _deflater.ThrowIfOutputFailed();
+        ObjectDisposedException.ThrowIf(_gzipDeflater.IsDisposed, this);
+        _gzipDeflater.ThrowIfOutputFailed();
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
             var (bytesToWrite, doesSegmentEndAtAccessPoint) = GetNextSegment(
                 remaining.Length,
-                _deflater.UncompressedBytesWritten,
+                _gzipDeflater.UncompressedBytesWritten,
                 _accessPointByteInterval);
             var segment = remaining[..bytesToWrite];
             remaining = remaining[bytesToWrite..];
 
             if (doesSegmentEndAtAccessPoint)
             {
-                _deflater.Compress(segment, ZFlushValue.Z_FULL_FLUSH);
+                _gzipDeflater.Compress(segment, ZFlushValue.Z_FULL_FLUSH);
                 OnAccessPointCreated();
             }
             else
             {
-                _deflater.Compress(segment, ZFlushValue.Z_NO_FLUSH);
+                _gzipDeflater.Compress(segment, ZFlushValue.Z_NO_FLUSH);
             }
         }
     }
@@ -99,14 +99,14 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         AccessPointCreated?.Invoke(
             this,
             new AccessPointOffset(
-                _deflater.UncompressedBytesWritten,
-                _deflater.CompressedBytesWritten));
+                _gzipDeflater.UncompressedBytesWritten,
+                _gzipDeflater.CompressedBytesWritten));
     }
 
     public override void Flush()
     {
-        ObjectDisposedException.ThrowIf(_deflater.IsDisposed, this);
-        _deflater.ThrowIfOutputFailed();
+        ObjectDisposedException.ThrowIf(_gzipDeflater.IsDisposed, this);
+        _gzipDeflater.ThrowIfOutputFailed();
         _outputStream.Flush();
     }
 
@@ -114,7 +114,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         try
         {
-            _deflater.Dispose();
+            _gzipDeflater.Dispose();
         }
         finally
         {
@@ -129,7 +129,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     public override bool CanRead => false;
     public override bool CanSeek => false;
-    public override bool CanWrite => !_deflater.IsDisposed;
+    public override bool CanWrite => !_gzipDeflater.IsDisposed;
     public override long Length => _outputStream.Length;
 
     public override long Position

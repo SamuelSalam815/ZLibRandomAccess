@@ -7,7 +7,7 @@ namespace ZLibWrapper.Deflate;
 /// <summary>
 /// Compresses input with zlib and writes the gzip data to an output stream.
 /// </summary>
-internal sealed unsafe class Deflater : IDisposable
+internal sealed unsafe class GZipDeflater : IDisposable
 {
     // zlib restarts a flush marker that fills the output buffer. A marker is five
     // bytes, so a five byte buffer would make it restart forever. zlib.h asks for
@@ -25,7 +25,7 @@ internal sealed unsafe class Deflater : IDisposable
     /// <param name="outputStream">
     /// Stays open when this is disposed. The caller must close it.
     /// </param>
-    public Deflater(Stream outputStream, int outputBufferSize)
+    public GZipDeflater(Stream outputStream, int outputBufferSize)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(
             outputBufferSize,
