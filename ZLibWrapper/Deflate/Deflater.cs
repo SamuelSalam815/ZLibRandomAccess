@@ -41,6 +41,8 @@ internal sealed unsafe class Deflater : IDisposable
             .AssertIsOk();
     }
 
+    public long UncompressedBytesWritten { get; private set; }
+
     public long CompressedBytesWritten { get; private set; }
 
     public bool IsDisposed => _zlibState.IsClosed;
@@ -77,6 +79,8 @@ internal sealed unsafe class Deflater : IDisposable
                 .GuardAgainstFatalErrors(_zlibState.Stream);
 
             var bytesConsumed = input.Length - _zlibState.UnusedInputBytes;
+            UncompressedBytesWritten += bytesConsumed;
+
             var bytesProduced = _outputBuffer.Length - _zlibState.UnusedOutputBytes;
             WriteOutput(bytesProduced);
             return new DeflateResult(

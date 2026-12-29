@@ -12,8 +12,6 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly int? _accessPointByteInterval;
 
-    private long _uncompressedBytesWritten;
-
     /// <summary>
     /// Raised after each full flush, once the compressed bytes up to the access
     /// point have been written to the output stream.
@@ -54,39 +52,46 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
-            var (bytesToWrite, endsAtAccessPoint) = GetNextSegment(
+            var (bytesToWrite, doesSegmentEndAtAccessPoint) = GetNextSegment(
                 remaining.Length,
-                _uncompressedBytesWritten,
+                _deflater.UncompressedBytesWritten,
                 _accessPointByteInterval);
-            var flushValue = endsAtAccessPoint
-                ? ZFlushValue.Z_FULL_FLUSH
-                : ZFlushValue.Z_NO_FLUSH;
+            var segment = remaining[..bytesToWrite];
+            remaining = remaining[bytesToWrite..];
 
-            _deflater.Compress(remaining.Slice(0, bytesToWrite), flushValue);
-            _uncompressedBytesWritten += bytesToWrite;
-            remaining = remaining.Slice(bytesToWrite);
-
-            if (endsAtAccessPoint)
+            if (doesSegmentEndAtAccessPoint)
             {
+                _deflater.Compress(segment, ZFlushValue.Z_FULL_FLUSH);
                 OnAccessPointCreated();
+            }
+            else
+            {
+                _deflater.Compress(segment, ZFlushValue.Z_NO_FLUSH);
             }
         }
     }
 
-    private static (int BytesToWrite, bool EndsAtAccessPoint) GetNextSegment(
-        int bytesRemaining,
-        long uncompressedBytesWritten,
-        int? accessPointByteInterval)
+    private static (int BytesToWrite, bool DoesSegmentEndAtAccessPoint)
+        GetNextSegment(
+            int bytesRemaining,
+            long uncompressedBytesWritten,
+            int? accessPointByteInterval)
     {
         if (accessPointByteInterval is not { } interval)
         {
             return (bytesRemaining, false);
         }
 
-        var bytesUntilAccessPoint = (int)(interval - uncompressedBytesWritten % interval);
-        return bytesRemaining >= bytesUntilAccessPoint
-            ? (bytesUntilAccessPoint, true)
-            : (bytesRemaining, false);
+        var bytesUntilAccessPoint =
+            (int)(interval - uncompressedBytesWritten % interval);
+        if (bytesRemaining >= bytesUntilAccessPoint)
+        {
+            return (bytesUntilAccessPoint, true);
+        }
+        else
+        {
+            return (bytesRemaining, false);
+        }
     }
 
     private void OnAccessPointCreated()
@@ -94,7 +99,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         AccessPointCreated?.Invoke(
             this,
             new AccessPointOffset(
-                _uncompressedBytesWritten,
+                _deflater.UncompressedBytesWritten,
                 _deflater.CompressedBytesWritten));
     }
 
@@ -102,8 +107,6 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         ObjectDisposedException.ThrowIf(_deflater.IsDisposed, this);
         _deflater.ThrowIfOutputFailed();
-        // Input that zlib still holds stays there: a zlib flush would reduce
-        // compression and make the output depend on when callers flush.
         _outputStream.Flush();
     }
 
