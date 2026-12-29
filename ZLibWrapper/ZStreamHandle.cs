@@ -7,6 +7,10 @@ public unsafe class ZStreamHandle : SafeHandle
 {
     public z_stream_s* Stream => (z_stream_s*)handle;
 
+    public int UnusedInputBytes => checked((int)Stream->avail_in);
+
+    public int UnusedOutputBytes => checked((int)Stream->avail_out);
+
     public ZStreamHandle() : base(IntPtr.Zero, true)
     {
         handle = (nint)NativeMemory.AllocZeroed((nuint)sizeof(z_stream_s));

@@ -67,9 +67,9 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
                 _stream.SetOutputBuffer(outputBufferPtr, buffer.Length);
                 var returnCode = ZLibLowLevelBindings.inflate(_stream.Stream, logic.GetFlushValue())
                     .GuardAgainstFatalErrors(_stream.Stream);
-                _inputBytesAvailable = (int)_stream.Stream->avail_in;
+                _inputBytesAvailable = _stream.UnusedInputBytes;
                 var inputBytesConsumed = inputBytesAvailableBefore - _inputBytesAvailable;
-                outputBytesProduced = buffer.Length - (int)_stream.Stream->avail_out;
+                outputBytesProduced = buffer.Length - _stream.UnusedOutputBytes;
                 _inputBytesConsumed += inputBytesConsumed;
                 _isFinished = logic.DidStreamEnd(returnCode);
                 shouldContinue = logic.ShouldContinue(

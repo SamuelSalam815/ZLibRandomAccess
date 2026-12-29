@@ -152,16 +152,13 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                 .deflate(_zlibState.Stream, flushValue)
                 .GuardAgainstFatalErrors(_zlibState.Stream);
 
-            var bytesConsumed =
-                input.Length - checked((int)_zlibState.Stream->avail_in);
-
-            var bytesProduced =
-                _outputBuffer.Length - checked((int)_zlibState.Stream->avail_out);
+            var bytesConsumed = input.Length - _zlibState.UnusedInputBytes;
+            var bytesProduced = _outputBuffer.Length - _zlibState.UnusedOutputBytes;
             WriteOutput(bytesProduced);
             return new DeflateResult(
                 returnCode,
                 bytesConsumed,
-                IsOutputBufferFull: _zlibState.Stream->avail_out == 0);
+                IsOutputBufferFull: _zlibState.UnusedOutputBytes == 0);
         }
     }
 
