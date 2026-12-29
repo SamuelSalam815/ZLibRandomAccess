@@ -194,13 +194,29 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     protected override void Dispose(bool isDisposing)
     {
-        if (!_stream.IsClosed)
+        try
+        {
+            if (!_stream.IsClosed)
+            {
+                FinishAndReleaseStream();
+            }
+        }
+        finally
+        {
+            base.Dispose(isDisposing);
+        }
+    }
+
+    private void FinishAndReleaseStream()
+    {
+        try
         {
             Finish();
+        }
+        finally
+        {
             ZLibLowLevelBindings.deflateEnd(_stream.Stream);
             _stream.Dispose();
         }
-
-        base.Dispose(isDisposing);
     }
 }

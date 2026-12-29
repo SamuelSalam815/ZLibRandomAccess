@@ -288,6 +288,33 @@ public class GZipCompressionStreamTest
             () => stream.Write(payload, 0, payload.Length));
     }
 
+    [TestMethod]
+    public void Dispose_ReleasesStreamAndClosesOutput_WhenOutputWriteFails()
+    {
+        var output = new FailingStream { IsFailing = true };
+        var stream = new GZipCompressionStream(output);
+
+        Should.Throw<IOException>(() => stream.Dispose());
+
+        stream.CanWrite.ShouldBeFalse();
+        output.CanWrite.ShouldBeFalse();
+    }
+
+    private sealed class FailingStream : MemoryStream
+    {
+        public bool IsFailing { get; set; }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (IsFailing)
+            {
+                throw new IOException("The output stream failed");
+            }
+
+            base.Write(buffer, offset, count);
+        }
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)
