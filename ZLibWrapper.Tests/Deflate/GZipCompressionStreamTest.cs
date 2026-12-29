@@ -316,7 +316,7 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
-    public void Write_ThrowsInvalidOperation_WhenEarlierOutputWasLost()
+    public void Write_ThrowsInvalidOperation_WhenOutputFailedEarlier()
     {
         const int interval = 100;
         var payload = RandomBytes(interval);

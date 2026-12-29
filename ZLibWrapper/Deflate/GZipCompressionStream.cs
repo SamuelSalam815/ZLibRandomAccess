@@ -25,7 +25,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private long _compressedBytesWritten;
 
-    private bool _hasLostOutput;
+    private bool _hasOutputFailed;
 
     /// <summary>
     /// Raised after each full flush, once the compressed bytes up to the access
@@ -73,7 +73,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        ThrowIfOutputWasLost();
+        ThrowIfOutputFailed();
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
@@ -171,7 +171,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         catch
         {
             // zlib cannot produce these bytes again.
-            _hasLostOutput = true;
+            _hasOutputFailed = true;
             throw;
         }
 
@@ -183,9 +183,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         int BytesConsumed,
         bool IsOutputBufferFull);
 
-    private void ThrowIfOutputWasLost()
+    private void ThrowIfOutputFailed()
     {
-        if (_hasLostOutput)
+        if (_hasOutputFailed)
         {
             throw new InvalidOperationException(
                 "An earlier write to the output stream failed, so the compressed data is incomplete.");
@@ -195,7 +195,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     public override void Flush()
     {
         ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
-        ThrowIfOutputWasLost();
+        ThrowIfOutputFailed();
         // Input that zlib still holds stays there: a zlib flush would reduce
         // compression and make the output depend on when callers flush.
         _outputStream.Flush();
@@ -221,7 +221,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         try
         {
             // A gzip trailer would make incomplete data look complete.
-            if (!_hasLostOutput)
+            if (!_hasOutputFailed)
             {
                 Finish();
             }
