@@ -93,6 +93,30 @@ public unsafe class ZReturnCodeExtensionsTest
         action.ShouldThrow<ZLibException>();
     }
 
+    [TestMethod]
+    [DataRow(NonFatalReturnCode.Z_OK)]
+    [DataRow(NonFatalReturnCode.Z_STREAM_END)]
+    public void AssertIs_DoesNotThrow_WhenReturnCodeMatches(NonFatalReturnCode returnCode)
+    {
+        var action = () => returnCode.AssertIs(returnCode);
+
+        action.ShouldNotThrow();
+    }
+
+    [TestMethod]
+    [DataRow(NonFatalReturnCode.Z_BUF_ERROR, NonFatalReturnCode.Z_OK)]
+    [DataRow(NonFatalReturnCode.Z_OK, NonFatalReturnCode.Z_STREAM_END)]
+    public void AssertIs_ThrowsWithBothReturnCodes_WhenReturnCodeDiffers(
+        NonFatalReturnCode actual,
+        NonFatalReturnCode expected)
+    {
+        var action = () => actual.AssertIs(expected);
+
+        var exception = action.ShouldThrow<ZLibException>();
+        exception.ReturnCode.ShouldBe((ZReturnCode)actual);
+        exception.Message.ShouldContain(expected.ToString());
+    }
+
     [TestCleanup]
     public void CleanUp()
     {

@@ -14,8 +14,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly int? _accessPointByteInterval;
 
-    private int _bytesReadSinceAccessPoint;
-
     private long _uncompressedBytesWritten;
 
     private long _compressedBytesWritten;
@@ -74,65 +72,111 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     public override void Write(byte[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        fixed (byte* bufferPtr = buffer.AsSpan(offset, count))
+        var remaining = buffer.AsSpan(offset, count);
+        while (!remaining.IsEmpty)
         {
-            var bytesPending = count;
-            // do/while so a zero-length write still pumps once, as before.
-            do
-            {
-                var chunk = FullFlushAccessPointSpacer.DecideNextChunk(
-                    _accessPointByteInterval,
-                    _bytesReadSinceAccessPoint,
-                    bytesPending);
-                Pump(
-                    bufferPtr + (count - bytesPending),
-                    chunk.ByteCount,
-                    chunk.RequestType);
-                _bytesReadSinceAccessPoint = chunk.BytesReadSinceAccessPoint;
-                bytesPending -= chunk.ByteCount;
-                _uncompressedBytesWritten += chunk.ByteCount;
-                if (chunk.TerminatesAccessPoint)
-                {
-                    AccessPointCreated?.Invoke(
-                        this,
-                        new AccessPointOffset(
-                            _uncompressedBytesWritten,
-                            _compressedBytesWritten));
-                }
-            } while (bytesPending > 0);
-        }
-    }
+            var (bytesToWrite, isFullFlush) = GetNextSegment(
+                remaining.Length,
+                _uncompressedBytesWritten,
+                _accessPointByteInterval);
+            var flushValue = isFullFlush
+                ? ZFlushValue.Z_FULL_FLUSH
+                : ZFlushValue.Z_NO_FLUSH;
 
-    private void Pump(
-        byte* inputBuffer,
-        int inputBufferSize,
-        DeflateRequestType requestType)
-    {
-        var logic = new DeflateLogic(requestType);
-        _stream.SetInputBuffer(inputBuffer, inputBufferSize);
-        NonFatalReturnCode? lastReturnCode = null;
-        fixed (byte* outputBufferPtr = _outputBuffer)
-        {
-            while (logic.ShouldContinue(
-                       lastReturnCode,
-                       _stream.Stream->avail_in,
-                       _stream.Stream->avail_out))
+            Compress(remaining.Slice(0, bytesToWrite), flushValue);
+            _uncompressedBytesWritten += bytesToWrite;
+            remaining = remaining.Slice(bytesToWrite);
+
+            if (isFullFlush)
             {
-                _stream.SetOutputBuffer(outputBufferPtr, _outputBuffer.Length);
-                var flushValue = logic.GetFlushValue();
-                lastReturnCode = ZLibLowLevelBindings
-                    .deflate(_stream.Stream, flushValue)
-                    .GuardAgainstFatalErrors(_stream.Stream);
-                checked
-                {
-                    var numberOfBytesWritten = (int)(_outputBuffer.Length -
-                        _stream.Stream->avail_out);
-                    _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
-                    _compressedBytesWritten += numberOfBytesWritten;
-                }
+                OnAccessPointCreated();
             }
         }
     }
+
+    private static (int BytesToWrite, bool IsFullFlush) GetNextSegment(
+        int bytesRemaining,
+        long uncompressedBytesWritten,
+        int? accessPointByteInterval)
+    {
+        if (accessPointByteInterval is not { } interval)
+        {
+            return (bytesRemaining, false);
+        }
+
+        var bytesUntilAccessPoint = (int)(interval - uncompressedBytesWritten % interval);
+        return bytesRemaining >= bytesUntilAccessPoint
+            ? (bytesUntilAccessPoint, true)
+            : (bytesRemaining, false);
+    }
+
+    private void OnAccessPointCreated()
+    {
+        AccessPointCreated?.Invoke(
+            this,
+            new AccessPointOffset(
+                _uncompressedBytesWritten,
+                _compressedBytesWritten));
+    }
+
+    private void Compress(ReadOnlySpan<byte> input, ZFlushValue flushValue)
+    {
+        DeflateResult result;
+        do
+        {
+            result = DeflateOnce(input, flushValue);
+            result.ReturnCode.AssertIs(NonFatalReturnCode.Z_OK);
+            input = input.Slice(result.BytesConsumed);
+        } while (result.IsOutputBufferFull);
+    }
+
+    private void Finish()
+    {
+        NonFatalReturnCode returnCode;
+        do
+        {
+            returnCode = DeflateOnce([], ZFlushValue.Z_FINISH).ReturnCode;
+        } while (returnCode is NonFatalReturnCode.Z_OK);
+
+        returnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
+    }
+
+    /// <summary>
+    /// Calls deflate with an empty output buffer and writes what it produced to
+    /// the output stream. It can fill the output buffer before it has consumed
+    /// all of <paramref name="input"/>.
+    /// </summary>
+    private DeflateResult DeflateOnce(
+        ReadOnlySpan<byte> input,
+        ZFlushValue flushValue)
+    {
+        fixed (byte* inputPtr = input)
+        fixed (byte* outputPtr = _outputBuffer)
+        {
+            _stream.SetInputBuffer(inputPtr, input.Length);
+            _stream.SetOutputBuffer(outputPtr, _outputBuffer.Length);
+            var returnCode = ZLibLowLevelBindings
+                .deflate(_stream.Stream, flushValue)
+                .GuardAgainstFatalErrors(_stream.Stream);
+
+            var bytesConsumed =
+                input.Length - checked((int)_stream.Stream->avail_in);
+
+            var bytesProduced =
+                _outputBuffer.Length - checked((int)_stream.Stream->avail_out);
+            _outputStream.Write(_outputBuffer, 0, bytesProduced);
+            _compressedBytesWritten += bytesProduced;
+            return new DeflateResult(
+                returnCode,
+                bytesConsumed,
+                IsOutputBufferFull: _stream.Stream->avail_out == 0);
+        }
+    }
+
+    private readonly record struct DeflateResult(
+        NonFatalReturnCode ReturnCode,
+        int BytesConsumed,
+        bool IsOutputBufferFull);
 
     public override bool CanRead => false;
     public override bool CanSeek => false;
@@ -149,7 +193,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         if (!_stream.IsClosed)
         {
-            Pump(null, 0, DeflateRequestType.Close);
+            Finish();
             ZLibLowLevelBindings.deflateEnd(_stream.Stream);
             _stream.Dispose();
         }

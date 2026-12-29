@@ -14,6 +14,19 @@ public static unsafe class ZReturnCodeExtensions
 
         throw new ZLibException(null, returnCode);
     }
+
+    public static void AssertIs(
+        this NonFatalReturnCode actual,
+        NonFatalReturnCode expected)
+    {
+        if (actual != expected)
+        {
+            throw new ZLibException(
+                $"Expected return code {expected}",
+                (ZReturnCode)actual);
+        }
+    }
+
     public static NonFatalReturnCode GuardAgainstFatalErrors(
         this ZReturnCode returnCode,
         z_stream_s* streamState
