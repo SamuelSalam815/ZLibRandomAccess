@@ -13,7 +13,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     // more than six.
     private const int MinimumOutputBufferSize = 7;
 
-    private readonly ZStreamHandle _stream = new();
+    private readonly ZStreamHandle _zlibState = new();
 
     private readonly byte[] _outputBuffer;
 
@@ -62,50 +62,26 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         _outputBuffer = new byte[outputBufferSize];
         _accessPointByteInterval = accessPointByteInterval;
         ZLibLowLevelBindings.deflateInit2(
-                _stream.Stream,
+                _zlibState.Stream,
                 ZCompressionLevel.Z_DEFAULT_COMPRESSION,
                 ZDeflateCompressionMethod.Z_DEFLATED,
                 ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream)
             .AssertIsOk();
     }
 
-    public override void Flush()
-    {
-        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
-        ThrowIfOutputWasLost();
-        // Input that zlib still holds stays there: a zlib flush would reduce
-        // compression and make the output depend on when callers flush.
-        _outputStream.Flush();
-    }
-
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        throw new System.NotImplementedException();
-    }
-
-    public override long Seek(long offset, SeekOrigin origin)
-    {
-        throw new System.NotImplementedException();
-    }
-
-    public override void SetLength(long value)
-    {
-        throw new System.NotImplementedException();
-    }
-
     public override void Write(byte[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
+        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
         ThrowIfOutputWasLost();
         var remaining = buffer.AsSpan(offset, count);
         while (!remaining.IsEmpty)
         {
-            var (bytesToWrite, isFullFlush) = GetNextSegment(
+            var (bytesToWrite, endsAtAccessPoint) = GetNextSegment(
                 remaining.Length,
                 _uncompressedBytesWritten,
                 _accessPointByteInterval);
-            var flushValue = isFullFlush
+            var flushValue = endsAtAccessPoint
                 ? ZFlushValue.Z_FULL_FLUSH
                 : ZFlushValue.Z_NO_FLUSH;
 
@@ -113,23 +89,14 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             _uncompressedBytesWritten += bytesToWrite;
             remaining = remaining.Slice(bytesToWrite);
 
-            if (isFullFlush)
+            if (endsAtAccessPoint)
             {
                 OnAccessPointCreated();
             }
         }
     }
 
-    private void ThrowIfOutputWasLost()
-    {
-        if (_hasLostOutput)
-        {
-            throw new InvalidOperationException(
-                "An earlier write to the output stream failed, so the compressed data is incomplete.");
-        }
-    }
-
-    private static (int BytesToWrite, bool IsFullFlush) GetNextSegment(
+    private static (int BytesToWrite, bool EndsAtAccessPoint) GetNextSegment(
         int bytesRemaining,
         long uncompressedBytesWritten,
         int? accessPointByteInterval)
@@ -165,17 +132,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         } while (result.IsOutputBufferFull);
     }
 
-    private void Finish()
-    {
-        NonFatalReturnCode returnCode;
-        do
-        {
-            returnCode = DeflateOnce([], ZFlushValue.Z_FINISH).ReturnCode;
-        } while (returnCode is NonFatalReturnCode.Z_OK);
-
-        returnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
-    }
-
     /// <summary>
     /// Calls deflate with an empty output buffer and writes what it produced to
     /// the output stream. It can fill the output buffer before it has consumed
@@ -186,26 +142,26 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         ZFlushValue flushValue)
     {
         // An event handler can dispose this stream during a write.
-        ObjectDisposedException.ThrowIf(_stream.IsClosed, this);
+        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
         fixed (byte* inputPtr = input)
         fixed (byte* outputPtr = _outputBuffer)
         {
-            _stream.SetInputBuffer(inputPtr, input.Length);
-            _stream.SetOutputBuffer(outputPtr, _outputBuffer.Length);
+            _zlibState.SetInputBuffer(inputPtr, input.Length);
+            _zlibState.SetOutputBuffer(outputPtr, _outputBuffer.Length);
             var returnCode = ZLibLowLevelBindings
-                .deflate(_stream.Stream, flushValue)
-                .GuardAgainstFatalErrors(_stream.Stream);
+                .deflate(_zlibState.Stream, flushValue)
+                .GuardAgainstFatalErrors(_zlibState.Stream);
 
             var bytesConsumed =
-                input.Length - checked((int)_stream.Stream->avail_in);
+                input.Length - checked((int)_zlibState.Stream->avail_in);
 
             var bytesProduced =
-                _outputBuffer.Length - checked((int)_stream.Stream->avail_out);
+                _outputBuffer.Length - checked((int)_zlibState.Stream->avail_out);
             WriteOutput(bytesProduced);
             return new DeflateResult(
                 returnCode,
                 bytesConsumed,
-                IsOutputBufferFull: _stream.Stream->avail_out == 0);
+                IsOutputBufferFull: _zlibState.Stream->avail_out == 0);
         }
     }
 
@@ -230,27 +186,29 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         int BytesConsumed,
         bool IsOutputBufferFull);
 
-    public override bool CanRead => false;
-    public override bool CanSeek => false;
-    public override bool CanWrite => !_stream.IsClosed;
-    public override long Length => _outputStream.Length;
-
-    public override long Position
+    private void ThrowIfOutputWasLost()
     {
-        get => throw new NotSupportedException();
-        set => throw new NotSupportedException();
+        if (_hasLostOutput)
+        {
+            throw new InvalidOperationException(
+                "An earlier write to the output stream failed, so the compressed data is incomplete.");
+        }
     }
 
-    protected override void OnDisposeAndNotLeavingOpen()
+    public override void Flush()
     {
-        _outputStream.Dispose();
+        ObjectDisposedException.ThrowIf(_zlibState.IsClosed, this);
+        ThrowIfOutputWasLost();
+        // Input that zlib still holds stays there: a zlib flush would reduce
+        // compression and make the output depend on when callers flush.
+        _outputStream.Flush();
     }
 
     protected override void Dispose(bool isDisposing)
     {
         try
         {
-            if (!_stream.IsClosed)
+            if (!_zlibState.IsClosed)
             {
                 FinishAndReleaseStream();
             }
@@ -273,8 +231,50 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
         finally
         {
-            ZLibLowLevelBindings.deflateEnd(_stream.Stream);
-            _stream.Dispose();
+            ZLibLowLevelBindings.deflateEnd(_zlibState.Stream);
+            _zlibState.Dispose();
         }
+    }
+
+    private void Finish()
+    {
+        NonFatalReturnCode returnCode;
+        do
+        {
+            returnCode = DeflateOnce([], ZFlushValue.Z_FINISH).ReturnCode;
+        } while (returnCode is NonFatalReturnCode.Z_OK);
+
+        returnCode.AssertIs(NonFatalReturnCode.Z_STREAM_END);
+    }
+
+    protected override void OnDisposeAndNotLeavingOpen()
+    {
+        _outputStream.Dispose();
+    }
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => !_zlibState.IsClosed;
+    public override long Length => _outputStream.Length;
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new System.NotImplementedException();
     }
 }
