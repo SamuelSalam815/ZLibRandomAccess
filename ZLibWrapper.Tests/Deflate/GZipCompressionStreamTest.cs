@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -185,6 +186,46 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
+    [DataRow(100, 250)]
+    [DataRow(5000, 12_000)]
+    public void AccessPointCreated_ReportsOffsetsAtEachFullFlush(
+        int interval,
+        int payloadLength)
+    {
+        var payload = RandomBytes(payloadLength);
+        var compressed = new MemoryStream();
+        var offsets = new List<AccessPointOffset>();
+        var outputUpToEachAccessPoint = new List<byte[]>();
+
+        using var stream =
+            new GZipCompressionStream(compressed, true, interval);
+        stream.AccessPointCreated += (_, offset) =>
+        {
+            offsets.Add(offset);
+            outputUpToEachAccessPoint.Add(compressed.ToArray());
+        };
+        stream.Write(payload, 0, payload.Length);
+
+        var accessPointCount = payloadLength / interval;
+        var expectedUncompressedOffsets = Enumerable
+            .Range(1, accessPointCount)
+            .Select(accessPointNumber => (long)accessPointNumber * interval);
+        var actualUncompressedOffsets = offsets
+            .Select(offset => offset.OffsetInUncompressedStream);
+        actualUncompressedOffsets.ShouldBe(expectedUncompressedOffsets);
+
+        var expectedCompressedOffsets = outputUpToEachAccessPoint
+            .Select(output => (long)output.Length);
+        var actualCompressedOffsets = offsets
+            .Select(offset => offset.OffsetInCompressedStream);
+        actualCompressedOffsets.ShouldBe(expectedCompressedOffsets);
+
+        outputUpToEachAccessPoint
+            .All(EndsWithFullFlushMarker)
+            .ShouldBeTrue();
+    }
+
+    [TestMethod]
     public void Write_ThrowsArgumentNull_WhenBufferIsNull()
     {
         using var stream = new GZipCompressionStream(new MemoryStream(), true);
@@ -256,9 +297,16 @@ public class GZipCompressionStreamTest
     }
 
     // A full flush ends with an empty stored block: 00 00 FF FF.
+    private static readonly byte[] FullFlushMarker = [0x00, 0x00, 0xFF, 0xFF];
+
+    private static bool EndsWithFullFlushMarker(byte[] compressed)
+    {
+        return compressed.AsSpan().EndsWith(FullFlushMarker);
+    }
+
     private static int CountFullFlushMarkers(byte[] compressed)
     {
-        byte[] marker = [0x00, 0x00, 0xFF, 0xFF];
+        var marker = FullFlushMarker;
         var count = 0;
         for (var index = 0; index <= compressed.Length - marker.Length; index++)
         {

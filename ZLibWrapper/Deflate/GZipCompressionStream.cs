@@ -16,6 +16,16 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private int _bytesReadSinceAccessPoint;
 
+    private long _uncompressedBytesWritten;
+
+    private long _compressedBytesWritten;
+
+    /// <summary>
+    /// Raised after each full flush, once the compressed bytes up to the access
+    /// point have been written to the output stream.
+    /// </summary>
+    public event EventHandler<AccessPointOffset>? AccessPointCreated;
+
     /// <param name="accessPointByteInterval">
     /// Uncompressed bytes between full flush access points, or
     /// <see langword="null"/> to never full flush.
@@ -80,6 +90,15 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     chunk.RequestType);
                 _bytesReadSinceAccessPoint = chunk.BytesReadSinceAccessPoint;
                 bytesPending -= chunk.ByteCount;
+                _uncompressedBytesWritten += chunk.ByteCount;
+                if (chunk.TerminatesAccessPoint)
+                {
+                    AccessPointCreated?.Invoke(
+                        this,
+                        new AccessPointOffset(
+                            _uncompressedBytesWritten,
+                            _compressedBytesWritten));
+                }
             } while (bytesPending > 0);
         }
     }
@@ -108,6 +127,7 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
                     var numberOfBytesWritten = (int)(_outputBuffer.Length -
                         _stream.Stream->avail_out);
                     _outputStream.Write(_outputBuffer, 0, numberOfBytesWritten);
+                    _compressedBytesWritten += numberOfBytesWritten;
                 }
             }
         }

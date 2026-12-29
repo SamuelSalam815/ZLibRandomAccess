@@ -79,6 +79,16 @@ public class FullFlushAccessPointSpacerTest
     }
 
     [TestMethod]
+    [DataRow(DeflateRequestType.FullFlush, true)]
+    [DataRow(DeflateRequestType.Write, false)]
+    public void TerminatesAccessPoint_MatchesRequestType(
+        DeflateRequestType requestType,
+        bool expected)
+    {
+        new PumpChunk(1, requestType, 0).TerminatesAccessPoint.ShouldBe(expected);
+    }
+
+    [TestMethod]
     [Timeout(1000)]
     public void DecideNextChunk_SplitsAtEveryAccessPoint_WhenBytesReadIsFedBack()
     {
