@@ -388,6 +388,23 @@ public class GZipCompressionStreamTest
         Should.Throw<ObjectDisposedException>(() => stream.Flush());
     }
 
+    [TestMethod]
+    public void Write_WritesOneFullFlushMarker_WhereverMarkerFallsInOutputBuffer()
+    {
+        // The compressed interval ends on each side of the 1024 byte output buffer.
+        for (var interval = 990; interval <= 1030; interval++)
+        {
+            var payload = RandomBytes(interval);
+            var compressed = new MemoryStream();
+
+            using var stream = new GZipCompressionStream(compressed, true, interval);
+            stream.Write(payload, 0, payload.Length);
+
+            CountFullFlushMarkers(compressed.ToArray())
+                .ShouldBe(1, $"interval {interval}");
+        }
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)

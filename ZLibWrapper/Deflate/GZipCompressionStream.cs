@@ -146,6 +146,20 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private void Compress(ReadOnlySpan<byte> input, ZFlushValue flushValue)
     {
+        if (flushValue is ZFlushValue.Z_FULL_FLUSH or ZFlushValue.Z_SYNC_FLUSH)
+        {
+            // zlib repeats the flush marker if the output buffer fills while it
+            // writes one. Ending the block first lets the marker start in an
+            // empty buffer.
+            DeflateAll(input, ZFlushValue.Z_BLOCK);
+            input = [];
+        }
+
+        DeflateAll(input, flushValue);
+    }
+
+    private void DeflateAll(ReadOnlySpan<byte> input, ZFlushValue flushValue)
+    {
         DeflateResult result;
         do
         {
