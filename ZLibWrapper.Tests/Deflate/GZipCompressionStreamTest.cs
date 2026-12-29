@@ -373,23 +373,6 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
-    public void Write_WritesOneFullFlushMarker_WhereverMarkerFallsInOutputBuffer()
-    {
-        // The compressed interval ends on each side of the 1024 byte output buffer.
-        for (var interval = 990; interval <= 1030; interval++)
-        {
-            var payload = RandomBytes(interval);
-            var compressed = new MemoryStream();
-
-            using var stream = new GZipCompressionStream(compressed, true, interval);
-            stream.Write(payload, 0, payload.Length);
-
-            CountFullFlushMarkers(compressed.ToArray())
-                .ShouldBe(1, $"interval {interval}");
-        }
-    }
-
-    [TestMethod]
     public void Position_ThrowsNotSupported_BecauseStreamCannotSeek()
     {
         using var stream = new GZipCompressionStream(new MemoryStream(), true);
@@ -416,13 +399,14 @@ public class GZipCompressionStreamTest
     [DataRow(7)]
     [DataRow(8)]
     [DataRow(100_000)]
-    public void Write_ProducesSamePayloadAndMarkers_ForAnyOutputBufferSize(
+    public void AccessPoints_DecompressFromTheirOffset_ForAnyOutputBufferSize(
         int outputBufferSize)
     {
         const int interval = 100;
         const int accessPointCount = 20;
-        var expected = RandomBytes(accessPointCount * interval);
+        var payload = RandomBytes(accessPointCount * interval);
         var compressed = new MemoryStream();
+        var offsets = new List<AccessPointOffset>();
 
         using (var stream = new GZipCompressionStream(
                    compressed,
@@ -430,12 +414,22 @@ public class GZipCompressionStreamTest
                    interval,
                    outputBufferSize))
         {
-            stream.Write(expected, 0, expected.Length);
+            stream.AccessPointCreated += (_, offset) => offsets.Add(offset);
+            stream.Write(payload, 0, payload.Length);
         }
 
-        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(accessPointCount);
+        offsets.Count.ShouldBe(accessPointCount);
+        foreach (var offset in offsets)
+        {
+            compressed.Position = offset.OffsetInCompressedStream;
+            using var reader = new DeflateStream(compressed, CompressionMode.Decompress, true);
+            using var actual = new MemoryStream();
+            reader.CopyTo(actual);
+            actual.ToArray().ShouldBe(payload[(int)offset.OffsetInUncompressedStream..]);
+        }
+
         compressed.Position = 0;
-        Decompress(compressed).ShouldBe(expected);
+        Decompress(compressed).ShouldBe(payload);
     }
 
     private static MemoryStream CompressInChunks(

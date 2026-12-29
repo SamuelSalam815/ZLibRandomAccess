@@ -8,7 +8,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
     private const int DefaultOutputBufferSize = 1024;
 
-    // zlib needs more than six bytes of output space to write a flush marker once.
+    // zlib restarts a flush marker that fills the output buffer. A marker is five
+    // bytes, so a five byte buffer would make it restart forever. zlib.h asks for
+    // more than six.
     private const int MinimumOutputBufferSize = 7;
 
     private readonly ZStreamHandle _stream = new();
@@ -36,7 +38,9 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     /// <see langword="null"/> to never full flush.
     /// </param>
     /// <param name="outputBufferSize">
-    /// Size in bytes of the buffer for compressed data, at least 7.
+    /// Size in bytes of the buffer for compressed data, at least 7. An access
+    /// point can have a repeated flush marker, which wastes a few bytes, if the
+    /// compressed data between access points does not fit in the buffer.
     /// </param>
     public GZipCompressionStream(
         Stream outputStream,
@@ -151,20 +155,6 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     }
 
     private void Compress(ReadOnlySpan<byte> input, ZFlushValue flushValue)
-    {
-        if (flushValue is ZFlushValue.Z_FULL_FLUSH)
-        {
-            // zlib repeats the flush marker if the output buffer fills while it
-            // writes one. Ending the block first lets the marker start in an
-            // empty buffer.
-            DeflateAll(input, ZFlushValue.Z_BLOCK);
-            input = [];
-        }
-
-        DeflateAll(input, flushValue);
-    }
-
-    private void DeflateAll(ReadOnlySpan<byte> input, ZFlushValue flushValue)
     {
         DeflateResult result;
         do
