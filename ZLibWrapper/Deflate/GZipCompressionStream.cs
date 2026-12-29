@@ -6,9 +6,14 @@ namespace ZLibWrapper.Deflate;
 
 public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
+    private const int DefaultOutputBufferSize = 1024;
+
+    // zlib needs more than six bytes of output space to write a flush marker once.
+    private const int MinimumOutputBufferSize = 7;
+
     private readonly ZStreamHandle _stream = new();
 
-    private readonly byte[] _outputBuffer = GC.AllocateArray<byte>(1024, true);
+    private readonly byte[] _outputBuffer;
 
     private readonly Stream _outputStream;
 
@@ -30,10 +35,14 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
     /// Uncompressed bytes between full flush access points, or
     /// <see langword="null"/> to never full flush.
     /// </param>
+    /// <param name="outputBufferSize">
+    /// Size in bytes of the buffer for compressed data, at least 7.
+    /// </param>
     public GZipCompressionStream(
         Stream outputStream,
         bool leaveOpen = false,
-        int? accessPointByteInterval = null) :
+        int? accessPointByteInterval = null,
+        int outputBufferSize = DefaultOutputBufferSize) :
         base(leaveOpen)
     {
         if (accessPointByteInterval is { } interval)
@@ -41,7 +50,12 @@ public unsafe class GZipCompressionStream : StreamWithLeaveOpenFlag
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(interval);
         }
 
+        ArgumentOutOfRangeException.ThrowIfLessThan(
+            outputBufferSize,
+            MinimumOutputBufferSize);
+
         _outputStream = outputStream;
+        _outputBuffer = new byte[outputBufferSize];
         _accessPointByteInterval = accessPointByteInterval;
         ZLibLowLevelBindings.deflateInit2(
                 _stream.Stream,

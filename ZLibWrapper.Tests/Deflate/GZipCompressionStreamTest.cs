@@ -398,6 +398,46 @@ public class GZipCompressionStreamTest
         Should.Throw<NotSupportedException>(() => stream.Position = 1);
     }
 
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(0)]
+    [DataRow(6)]
+    public void Constructor_ThrowsArgumentOutOfRange_WhenOutputBufferIsTooSmall(
+        int outputBufferSize)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => new GZipCompressionStream(
+                new MemoryStream(),
+                true,
+                outputBufferSize: outputBufferSize));
+    }
+
+    [TestMethod]
+    [DataRow(7)]
+    [DataRow(8)]
+    [DataRow(100_000)]
+    public void Write_ProducesSamePayloadAndMarkers_ForAnyOutputBufferSize(
+        int outputBufferSize)
+    {
+        const int interval = 100;
+        const int accessPointCount = 20;
+        var expected = RandomBytes(accessPointCount * interval);
+        var compressed = new MemoryStream();
+
+        using (var stream = new GZipCompressionStream(
+                   compressed,
+                   true,
+                   interval,
+                   outputBufferSize))
+        {
+            stream.Write(expected, 0, expected.Length);
+        }
+
+        CountFullFlushMarkers(compressed.ToArray()).ShouldBe(accessPointCount);
+        compressed.Position = 0;
+        Decompress(compressed).ShouldBe(expected);
+    }
+
     private static MemoryStream CompressInChunks(
         byte[] input,
         int? accessPointByteInterval)
