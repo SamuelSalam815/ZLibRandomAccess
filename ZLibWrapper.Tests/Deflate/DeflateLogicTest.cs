@@ -16,7 +16,7 @@ public class DeflateLogicTest
 {
 
     [TestMethod]
-    public void DefaultConstructedInstance_ShouldThrow()
+    public void GetFlushValueAndShouldContinue_ThrowInvalidOperation_WhenDefaultConstructed()
     {
         Action action1 = () => new DeflateLogic().GetFlushValue();
         Action action2 = () => new DeflateLogic().ShouldContinue(NonFatalReturnCode.Z_OK, 0, 1);
@@ -45,7 +45,7 @@ public class DeflateLogicTest
     [TestMethod]
     [DataRow(DeflateRequestType.Write)]
     [DataRow(DeflateRequestType.FullFlush)]
-    public void WhenInputIsEmptyAndWriting_ShouldNotContinue(DeflateRequestType deflateRequestType)
+    public void ShouldContinue_ReturnsFalse_WhenWritingWithNoInputAndOutputSpaceLeft(DeflateRequestType deflateRequestType)
     {
         new DeflateLogic(deflateRequestType)
             .ShouldContinue(
@@ -58,7 +58,7 @@ public class DeflateLogicTest
     [TestMethod]
     [DataRow(DeflateRequestType.Write)]
     [DataRow(DeflateRequestType.FullFlush)]
-    public void WhenInputIsNonEmptyAndWriting_ShouldContinue(DeflateRequestType deflateRequestType)
+    public void ShouldContinue_ReturnsTrue_WhenWritingWithInputRemaining(DeflateRequestType deflateRequestType)
     {
         new DeflateLogic(deflateRequestType)
             .ShouldContinue(
@@ -71,7 +71,7 @@ public class DeflateLogicTest
     [TestMethod]
     [DataRow(DeflateRequestType.Write)]
     [DataRow(DeflateRequestType.FullFlush)]
-    public void WhenOutputBufferIsFullAndWriting_ShouldContinue(DeflateRequestType deflateRequestType)
+    public void ShouldContinue_ReturnsTrue_WhenWritingWithNoOutputSpaceLeft(DeflateRequestType deflateRequestType)
     {
         new DeflateLogic(deflateRequestType)
             .ShouldContinue(
@@ -90,7 +90,7 @@ public class DeflateLogicTest
     [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_BUF_ERROR)]
     [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_NEED_DICT)]
     [DataRow(DeflateRequestType.FullFlush, NonFatalReturnCode.Z_STREAM_END)]
-    public void UnexpectedReturnCodes_ShouldThrow(DeflateRequestType requestType, NonFatalReturnCode returnCode)
+    public void ShouldContinue_Throws_WhenReturnCodeIsUnexpected(DeflateRequestType requestType, NonFatalReturnCode returnCode)
     {
         Action action = () => new DeflateLogic(requestType)
             .ShouldContinue(
@@ -102,7 +102,7 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void WhenClosingOkReturnCode_ShouldContinue()
+    public void ShouldContinue_ReturnsTrue_WhenClosingAndReturnCodeIsOk()
     {
         new DeflateLogic(DeflateRequestType.Close)
             .ShouldContinue(
@@ -113,7 +113,7 @@ public class DeflateLogicTest
     }
 
     [TestMethod]
-    public void WhenClosingStreamEndReturnCode_ShouldNotContinue()
+    public void ShouldContinue_ReturnsFalse_WhenClosingAndReturnCodeIsStreamEnd()
     {
         new DeflateLogic(DeflateRequestType.Close)
             .ShouldContinue(
@@ -127,7 +127,7 @@ public class DeflateLogicTest
     [DataRow(DeflateRequestType.Close)]
     [DataRow(DeflateRequestType.Write)]
     [DataRow(DeflateRequestType.FullFlush)]
-    public void OnFirstCallShouldContinue_ShouldReturnTrue(DeflateRequestType requestType)
+    public void ShouldContinue_ReturnsTrue_WhenThereIsNoPreviousReturnCode(DeflateRequestType requestType)
     {
         new DeflateLogic(requestType).ShouldContinue(null, 0, 1).ShouldBeTrue();
     }
