@@ -336,47 +336,31 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
-    public void Flush_MakesWrittenBytesReadable_BeforeDispose()
-    {
-        var expected = RandomBytes(5000);
-        var compressed = new MemoryStream();
-        using var stream = new GZipCompressionStream(compressed, true);
-        stream.Write(expected, 0, expected.Length);
-
-        stream.Flush();
-
-        using var reader = new GZipStream(
-            new MemoryStream(compressed.ToArray()),
-            CompressionMode.Decompress);
-        var actual = new byte[expected.Length];
-        reader.ReadAtLeast(actual, actual.Length, false).ShouldBe(expected.Length);
-        actual.ShouldBe(expected);
-    }
-
-    [TestMethod]
     [DataRow(null)]
     [DataRow(100)]
-    public void Flush_WritesNothing_WhenAllInputIsAlreadyFlushed(int? interval)
+    public void Flush_DoesNotChangeCompressedOutput_BetweenWrites(int? interval)
     {
-        var expected = RandomBytes(100);
-        var compressed = new MemoryStream();
-        using (var stream = new GZipCompressionStream(compressed, true, interval))
+        var payload = RandomBytes(5000);
+
+        CompressInTwoWrites(true).ShouldBe(CompressInTwoWrites(false));
+
+        byte[] CompressInTwoWrites(bool flushBetweenWrites)
         {
-            stream.Write(expected, 0, expected.Length);
-            if (interval is null)
+            const int firstWriteLength = 2050;
+            var compressed = new MemoryStream();
+            using (var stream = new GZipCompressionStream(compressed, true, interval))
             {
-                stream.Flush();
+                stream.Write(payload, 0, firstWriteLength);
+                if (flushBetweenWrites)
+                {
+                    stream.Flush();
+                }
+
+                stream.Write(payload, firstWriteLength, payload.Length - firstWriteLength);
             }
 
-            var flushedLength = compressed.Length;
-
-            stream.Flush();
-
-            compressed.Length.ShouldBe(flushedLength);
+            return compressed.ToArray();
         }
-
-        compressed.Position = 0;
-        Decompress(compressed).ShouldBe(expected);
     }
 
     [TestMethod]
