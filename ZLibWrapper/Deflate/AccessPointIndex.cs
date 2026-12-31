@@ -1,35 +1,38 @@
 namespace ZLibWrapper.Deflate;
 
 /// <summary>
-/// Full flush access points in increasing order. Entry 0 is always
-/// <see cref="Start"/>, so a lookup always has a point to return.
+/// Access points in increasing order. The first is immediately after the gzip
+/// header, so a reader can decode from every point as raw deflate.
 /// </summary>
 public sealed class AccessPointIndex
 {
-    /// <summary>
-    /// Placeholder for the start of the file. It is not a full flush point: a
-    /// reader decodes from it as gzip, with the header, not as raw deflate.
-    /// </summary>
-    public static readonly AccessPointOffset Start = default;
-
     private static readonly Comparer<AccessPointOffset> ByUncompressedOffset =
         Comparer<AccessPointOffset>.Create(
             (left, right) => left.OffsetInUncompressedStream.CompareTo(
                 right.OffsetInUncompressedStream));
 
-    private readonly List<AccessPointOffset> _points = [Start];
+    private readonly List<AccessPointOffset> _points = [];
 
-    /// <summary>The number of points, including <see cref="Start"/>.</summary>
     public int Count => _points.Count;
 
     public AccessPointOffset this[int index] => _points[index];
 
     /// <summary>
-    /// Appends a point after the last one. Both offsets must be greater than
-    /// the last point's.
+    /// Appends a point after the last one. The first point must be at uncompressed
+    /// offset 0. Both offsets of a later point must be greater than the last
+    /// point's.
     /// </summary>
     public void Add(AccessPointOffset point)
     {
+        if (_points.Count == 0)
+        {
+            ArgumentOutOfRangeException.ThrowIfNotEqual(
+                point.OffsetInUncompressedStream,
+                0);
+            _points.Add(point);
+            return;
+        }
+
         var last = _points[^1];
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(
             point.OffsetInUncompressedStream,
@@ -41,18 +44,21 @@ public sealed class AccessPointIndex
     }
 
     /// <summary>
-    /// The latest point at or before <paramref name="uncompressedOffset"/>, or
-    /// <see cref="Start"/> when no added point is that early.
+    /// The latest point at or before <paramref name="uncompressedOffset"/>.
     /// </summary>
     public AccessPointOffset FindAtOrBefore(long uncompressedOffset)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(uncompressedOffset);
+        if (_points.Count == 0)
+        {
+            throw new InvalidOperationException("The index has no access points.");
+        }
 
         var position = _points.BinarySearch(
             new AccessPointOffset(uncompressedOffset, 0),
             ByUncompressedOffset);
-        // A miss returns the complement of the first later point. Start is at
-        // offset 0, so the point before that always exists.
+        // A miss returns the complement of the first later point. The first point
+        // is at offset 0, so the point before that always exists.
         return _points[position >= 0 ? position : ~position - 1];
     }
 }

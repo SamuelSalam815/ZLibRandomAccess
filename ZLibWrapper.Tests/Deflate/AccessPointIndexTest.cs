@@ -10,6 +10,8 @@ namespace ZLibWrapper.Tests.Deflate;
 [TestSubject(typeof(AccessPointIndex))]
 public class AccessPointIndexTest
 {
+    private static readonly AccessPointOffset AfterHeader = new(0, 10);
+
     private static readonly AccessPointOffset First = new(100, 40);
 
     private static readonly AccessPointOffset Second = new(200, 90);
@@ -17,46 +19,37 @@ public class AccessPointIndexTest
     private static readonly AccessPointOffset Third = new(300, 130);
 
     [TestMethod]
-    public void Constructor_ContainsOnlyStart()
+    public void Constructor_CreatesEmptyIndex()
     {
-        var index = new AccessPointIndex();
-
-        index.Count.ShouldBe(1);
-        index[0].ShouldBe(AccessPointIndex.Start);
+        new AccessPointIndex().Count.ShouldBe(0);
     }
 
     [TestMethod]
-    public void Start_IsTheZeroOffset()
-    {
-        AccessPointIndex.Start.ShouldBe(new AccessPointOffset(0, 0));
-    }
-
-    [TestMethod]
-    public void Add_AppendsAfterStart_WhenPointsIncrease()
+    public void Add_AppendsPoints_WhenPointsIncrease()
     {
         var index = new AccessPointIndex();
 
+        index.Add(AfterHeader);
         index.Add(First);
         index.Add(Second);
 
         index.Count.ShouldBe(3);
+        index[0].ShouldBe(AfterHeader);
         index[1].ShouldBe(First);
         index[2].ShouldBe(Second);
     }
 
     [TestMethod]
-    [DataRow(0, 1, DisplayName = "uncompressed offset equals start")]
-    [DataRow(1, 0, DisplayName = "compressed offset equals start")]
-    [DataRow(0, 0, DisplayName = "both offsets equal start")]
-    public void Add_ThrowsArgumentOutOfRange_WhenAnOffsetDoesNotPassStart(
-        long uncompressedOffset,
-        long compressedOffset)
+    [DataRow(1)]
+    [DataRow(-1)]
+    public void Add_ThrowsArgumentOutOfRange_WhenFirstPointIsNotAtUncompressedStart(
+        long uncompressedOffset)
     {
         var index = new AccessPointIndex();
 
         Should.Throw<ArgumentOutOfRangeException>(
-            () => index.Add(
-                new AccessPointOffset(uncompressedOffset, compressedOffset)));
+            () => index.Add(new AccessPointOffset(uncompressedOffset, 10)));
+        index.Count.ShouldBe(0);
     }
 
     [TestMethod]
@@ -69,6 +62,7 @@ public class AccessPointIndexTest
         long compressedOffset)
     {
         var index = new AccessPointIndex();
+        index.Add(AfterHeader);
         index.Add(First);
 
         Should.Throw<ArgumentOutOfRangeException>(
@@ -77,8 +71,8 @@ public class AccessPointIndexTest
     }
 
     [TestMethod]
-    [DataRow(0, 0, 0, DisplayName = "start of file")]
-    [DataRow(99, 0, 0, DisplayName = "just before the first point")]
+    [DataRow(0, 0, 10, DisplayName = "start of the data")]
+    [DataRow(99, 0, 10, DisplayName = "just before the first point")]
     [DataRow(100, 100, 40, DisplayName = "exactly the first point")]
     [DataRow(199, 100, 40, DisplayName = "between the first and second")]
     [DataRow(200, 200, 90, DisplayName = "exactly the second point")]
@@ -91,6 +85,7 @@ public class AccessPointIndexTest
         long expectedCompressed)
     {
         var index = new AccessPointIndex();
+        index.Add(AfterHeader);
         index.Add(First);
         index.Add(Second);
         index.Add(Third);
@@ -100,9 +95,10 @@ public class AccessPointIndexTest
     }
 
     [TestMethod]
-    public void FindAtOrBefore_ReturnsStart_WhenNoPointsWereAdded()
+    public void FindAtOrBefore_ThrowsInvalidOperation_WhenIndexIsEmpty()
     {
-        new AccessPointIndex().FindAtOrBefore(1000).ShouldBe(AccessPointIndex.Start);
+        Should.Throw<InvalidOperationException>(
+            () => new AccessPointIndex().FindAtOrBefore(1000));
     }
 
     [TestMethod]
