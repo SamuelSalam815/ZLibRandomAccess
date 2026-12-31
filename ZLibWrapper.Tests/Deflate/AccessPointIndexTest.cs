@@ -19,37 +19,58 @@ public class AccessPointIndexTest
     private static readonly AccessPointOffset Third = new(300, 130);
 
     [TestMethod]
-    public void Constructor_CreatesEmptyIndex()
+    [DataRow(200, DisplayName = "last point is at the end of the data")]
+    [DataRow(250, DisplayName = "data continues after the last point")]
+    public void Build_ReturnsIndexWithPointsAndLength(long uncompressedLength)
     {
-        new AccessPointIndex().Count.ShouldBe(0);
-    }
-
-    [TestMethod]
-    public void Add_AppendsPoints_WhenPointsIncrease()
-    {
-        var index = new AccessPointIndex();
-
-        index.Add(AfterHeader);
-        index.Add(First);
-        index.Add(Second);
+        var index = CreateBuilder(AfterHeader, First, Second)
+            .Build(uncompressedLength);
 
         index.Count.ShouldBe(3);
         index[0].ShouldBe(AfterHeader);
         index[1].ShouldBe(First);
         index[2].ShouldBe(Second);
+        index.UncompressedLength.ShouldBe(uncompressedLength);
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(-1)]
-    public void Add_ThrowsArgumentOutOfRange_WhenFirstPointIsNotAtUncompressedStart(
-        long uncompressedOffset)
+    public void Build_ThrowsInvalidOperation_WhenThereAreNoPoints()
     {
-        var index = new AccessPointIndex();
+        Should.Throw<InvalidOperationException>(() => CreateBuilder().Build(0));
+    }
+
+    [TestMethod]
+    public void Build_ThrowsArgumentOutOfRange_WhenLengthIsBeforeLastPoint()
+    {
+        var builder = CreateBuilder(AfterHeader, First);
+
+        Should.Throw<ArgumentOutOfRangeException>(() => builder.Build(99));
+    }
+
+    [TestMethod]
+    public void Add_DoesNotChangeAnIndexThatWasAlreadyBuilt()
+    {
+        var builder = CreateBuilder(AfterHeader);
+        var index = builder.Build(100);
+
+        builder.Add(First);
+
+        index.Count.ShouldBe(1);
+    }
+
+    [TestMethod]
+    [DataRow(1, 10, DisplayName = "uncompressed offset is after the start")]
+    [DataRow(-1, 10, DisplayName = "uncompressed offset is negative")]
+    [DataRow(0, -1, DisplayName = "compressed offset is negative")]
+    public void Add_ThrowsArgumentOutOfRange_WhenFirstPointIsInvalid(
+        long uncompressedOffset,
+        long compressedOffset)
+    {
+        var builder = CreateBuilder();
 
         Should.Throw<ArgumentOutOfRangeException>(
-            () => index.Add(new AccessPointOffset(uncompressedOffset, 10)));
-        index.Count.ShouldBe(0);
+            () => builder.Add(
+                new AccessPointOffset(uncompressedOffset, compressedOffset)));
     }
 
     [TestMethod]
@@ -61,12 +82,10 @@ public class AccessPointIndexTest
         long uncompressedOffset,
         long compressedOffset)
     {
-        var index = new AccessPointIndex();
-        index.Add(AfterHeader);
-        index.Add(First);
+        var builder = CreateBuilder(AfterHeader, First);
 
         Should.Throw<ArgumentOutOfRangeException>(
-            () => index.Add(
+            () => builder.Add(
                 new AccessPointOffset(uncompressedOffset, compressedOffset)));
     }
 
@@ -84,27 +103,29 @@ public class AccessPointIndexTest
         long expectedUncompressed,
         long expectedCompressed)
     {
-        var index = new AccessPointIndex();
-        index.Add(AfterHeader);
-        index.Add(First);
-        index.Add(Second);
-        index.Add(Third);
+        var index = CreateBuilder(AfterHeader, First, Second, Third).Build(350);
 
         index.FindAtOrBefore(uncompressedOffset)
             .ShouldBe(new AccessPointOffset(expectedUncompressed, expectedCompressed));
     }
 
     [TestMethod]
-    public void FindAtOrBefore_ThrowsInvalidOperation_WhenIndexIsEmpty()
-    {
-        Should.Throw<InvalidOperationException>(
-            () => new AccessPointIndex().FindAtOrBefore(1000));
-    }
-
-    [TestMethod]
     public void FindAtOrBefore_ThrowsArgumentOutOfRange_WhenOffsetIsNegative()
     {
-        Should.Throw<ArgumentOutOfRangeException>(
-            () => new AccessPointIndex().FindAtOrBefore(-1));
+        var index = CreateBuilder(AfterHeader).Build(0);
+
+        Should.Throw<ArgumentOutOfRangeException>(() => index.FindAtOrBefore(-1));
+    }
+
+    private static AccessPointIndex.Builder CreateBuilder(
+        params AccessPointOffset[] points)
+    {
+        var builder = new AccessPointIndex.Builder();
+        foreach (var point in points)
+        {
+            builder.Add(point);
+        }
+
+        return builder;
     }
 }
