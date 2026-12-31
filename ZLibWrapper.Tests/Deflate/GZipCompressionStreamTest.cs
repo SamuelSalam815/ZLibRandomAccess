@@ -188,7 +188,7 @@ public class GZipCompressionStreamTest
     [TestMethod]
     [DataRow(100, 250)]
     [DataRow(5000, 12_000)]
-    public void AccessPointCreated_ReportsOffsetsAtEachFullFlush(
+    public void AccessPointCreated_ReportsOffsetsAfterHeaderAndEachFullFlush(
         int interval,
         int payloadLength)
     {
@@ -206,9 +206,9 @@ public class GZipCompressionStreamTest
         };
         stream.Write(payload, 0, payload.Length);
 
-        var accessPointCount = payloadLength / interval;
+        var fullFlushCount = payloadLength / interval;
         var expectedUncompressedOffsets = Enumerable
-            .Range(1, accessPointCount)
+            .Range(0, fullFlushCount + 1)
             .Select(accessPointNumber => (long)accessPointNumber * interval);
         var actualUncompressedOffsets = offsets
             .Select(offset => offset.OffsetInUncompressedStream);
@@ -221,8 +221,50 @@ public class GZipCompressionStreamTest
         actualCompressedOffsets.ShouldBe(expectedCompressedOffsets);
 
         outputUpToEachAccessPoint
+            .Skip(1)
             .All(EndsWithFullFlushMarker)
             .ShouldBeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1000)]
+    public void AccessPointCreated_ReportsOnlyPointAfterHeader_WhenIntervalIsNull(
+        int payloadLength)
+    {
+        var payload = RandomBytes(payloadLength);
+        var compressed = new MemoryStream();
+        var offsets = new List<AccessPointOffset>();
+
+        using (var stream = new GZipCompressionStream(compressed, true))
+        {
+            stream.AccessPointCreated += (_, offset) => offsets.Add(offset);
+            if (payloadLength > 0)
+            {
+                stream.Write(payload, 0, payload.Length);
+            }
+        }
+
+        var afterHeader = offsets.ShouldHaveSingleItem();
+        afterHeader.OffsetInUncompressedStream.ShouldBe(0);
+        compressed.Position = afterHeader.OffsetInCompressedStream;
+        using var reader = new DeflateStream(compressed, CompressionMode.Decompress);
+        using var actual = new MemoryStream();
+        reader.CopyTo(actual);
+        actual.ToArray().ShouldBe(payload);
+    }
+
+    [TestMethod]
+    public void Dispose_WritesNothing_WhenHeaderWriteFailed()
+    {
+        var output = new FailingStream { IsFailing = true };
+        var stream = new GZipCompressionStream(output, true);
+        Should.Throw<IOException>(() => stream.Write([1], 0, 1));
+        output.IsFailing = false;
+
+        stream.Dispose();
+
+        output.Length.ShouldBe(0);
     }
 
     [TestMethod]
@@ -398,13 +440,15 @@ public class GZipCompressionStreamTest
     [TestMethod]
     [DataRow(7)]
     [DataRow(8)]
+    // The default gzip header fills this buffer exactly.
+    [DataRow(10)]
     [DataRow(100_000)]
     public void AccessPoints_DecompressFromTheirOffset_ForAnyOutputBufferSize(
         int outputBufferSize)
     {
         const int interval = 100;
-        const int accessPointCount = 20;
-        var payload = RandomBytes(accessPointCount * interval);
+        const int fullFlushCount = 20;
+        var payload = RandomBytes(fullFlushCount * interval);
         var compressed = new MemoryStream();
         var offsets = new List<AccessPointOffset>();
 
@@ -418,7 +462,7 @@ public class GZipCompressionStreamTest
             stream.Write(payload, 0, payload.Length);
         }
 
-        offsets.Count.ShouldBe(accessPointCount);
+        offsets.Count.ShouldBe(fullFlushCount + 1);
         foreach (var offset in offsets)
         {
             compressed.Position = offset.OffsetInCompressedStream;

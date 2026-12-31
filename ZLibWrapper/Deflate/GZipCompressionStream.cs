@@ -12,9 +12,12 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
 
     private readonly int? _accessPointByteInterval;
 
+    private bool _hasStartedHeader;
+
     /// <summary>
-    /// Raised after each full flush, once the compressed bytes up to the access
-    /// point have been written to the output stream.
+    /// Raised after the gzip header and after each full flush, once the compressed
+    /// bytes up to the access point have been written to the output stream. The
+    /// header is written by the first write, or by dispose if there was no write.
     /// </summary>
     public event EventHandler<AccessPointOffset>? AccessPointCreated;
 
@@ -50,6 +53,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         ObjectDisposedException.ThrowIf(_gzipDeflater.IsDisposed, this);
         _gzipDeflater.ThrowIfOutputFailed();
         var remaining = buffer.AsSpan(offset, count);
+        WriteHeaderOnce();
         while (!remaining.IsEmpty)
         {
             var (bytesToWrite, doesSegmentEndAtAccessPoint) = GetNextSegment(
@@ -94,6 +98,18 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
     }
 
+    private void WriteHeaderOnce()
+    {
+        if (_hasStartedHeader)
+        {
+            return;
+        }
+
+        _hasStartedHeader = true;
+        _gzipDeflater.WriteHeader();
+        OnAccessPointCreated();
+    }
+
     private void OnAccessPointCreated()
     {
         AccessPointCreated?.Invoke(
@@ -114,11 +130,18 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         try
         {
-            _gzipDeflater.Dispose();
+            WriteHeaderOnce();
         }
         finally
         {
-            base.Dispose(isDisposing);
+            try
+            {
+                _gzipDeflater.Dispose();
+            }
+            finally
+            {
+                base.Dispose(isDisposing);
+            }
         }
     }
 
