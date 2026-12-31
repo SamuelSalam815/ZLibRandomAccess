@@ -1,24 +1,14 @@
-﻿using ZLibBindings;
-using ZLibBindings.Constants;
-using ZLibWrapper.Extensions;
+﻿using ZLibBindings.Constants;
 
 namespace ZLibWrapper.Inflate;
 
-public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
+public class GZipDecompressionStream : StreamWithLeaveOpenFlag
 {
     private readonly Stream _inputStream;
-    private readonly ZStreamHandle _stream = new();
-    private readonly byte[] _inputBuffer = GC.AllocateArray<byte>(1024, true);
 
-    private int _inputBytesConsumed;
+    private readonly Inflater _inflater;
 
-    private int _inputBytesAvailable;
-
-    private bool _isFinished;
-
-    private bool _isDisposed;
-
-    public int DeflateBlockBoundaryCount { get; private set; } = 0;
+    public int DeflateBlockBoundaryCount => _inflater.DeflateBlockBoundaryCount;
 
     public GZipDecompressionStream(Stream inputStream, bool leaveOpen = false) : base(leaveOpen)
     {
@@ -29,14 +19,14 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
         }
 
         _inputStream = inputStream;
-        ZLibLowLevelBindings.inflateInit2(
-            _stream.Stream,
-            ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream).AssertIsOk();
+        _inflater = new Inflater(
+            inputStream,
+            ZWindowBits.WindowSize32Kb | ZWindowBits.GZipStream);
     }
 
     public override void Flush()
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ObjectDisposedException.ThrowIf(_inflater.IsDisposed, this);
     }
 
     public override int Read(byte[] buffer, int offset, int count)
@@ -47,49 +37,8 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 
     public override int Read(Span<byte> buffer)
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (buffer.IsEmpty || _isFinished)
-        {
-            return 0;
-        }
-
-        var logic = new InflateLogic();
-        fixed (byte* outputBufferPtr = buffer)
-        fixed (byte* inputBufferPtr = _inputBuffer)
-        {
-            var shouldContinue = true;
-            var outputBytesProduced = 0;
-            while (shouldContinue)
-            {
-                var inputEnded = _inputBytesAvailable == 0 && !ReadInput();
-                var inputBytesAvailableBefore = _inputBytesAvailable;
-                _stream.SetInputBuffer(inputBufferPtr + _inputBytesConsumed, _inputBytesAvailable);
-                _stream.SetOutputBuffer(outputBufferPtr, buffer.Length);
-                var returnCode = ZLibLowLevelBindings.inflate(_stream.Stream, logic.GetFlushValue())
-                    .GuardAgainstFatalErrors(_stream.Stream);
-                _inputBytesAvailable = _stream.UnusedInputBytes;
-                var inputBytesConsumed = inputBytesAvailableBefore - _inputBytesAvailable;
-                outputBytesProduced = buffer.Length - _stream.UnusedOutputBytes;
-                _inputBytesConsumed += inputBytesConsumed;
-                _isFinished = logic.DidStreamEnd(returnCode);
-                shouldContinue = logic.ShouldContinue(
-                    inputEnded,
-                    returnCode,
-                    outputBytesProduced,
-                    inputBytesAvailableBefore,
-                    _inputBytesAvailable);
-                DeflateBlockBoundaryCount += logic.GetBlockBoundaryIncrement(_stream.Stream->_zDataType);
-            }
-
-            return outputBytesProduced;
-        }
-    }
-
-    private bool ReadInput()
-    {
-        _inputBytesConsumed = 0;
-        _inputBytesAvailable = _inputStream.Read(_inputBuffer, 0, _inputBuffer.Length);
-        return _inputBytesAvailable > 0;
+        ObjectDisposedException.ThrowIf(_inflater.IsDisposed, this);
+        return _inflater.Read(buffer);
     }
 
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
@@ -98,7 +47,7 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-    public override bool CanRead => !_isDisposed && _inputStream.CanRead;
+    public override bool CanRead => !_inflater.IsDisposed && _inputStream.CanRead;
     public override bool CanSeek => false;
     public override bool CanWrite => false;
     public override long Length => throw new NotSupportedException();
@@ -116,23 +65,12 @@ public unsafe class GZipDecompressionStream : StreamWithLeaveOpenFlag
 
     protected override void Dispose(bool disposing)
     {
-        if (!disposing || _isDisposed)
-        {
-            base.Dispose(disposing);
-            return;
-        }
-
-        _isDisposed = true;
         try
         {
-            if (!_stream.IsClosed)
-            {
-                ZLibLowLevelBindings.inflateEnd(_stream.Stream).AssertIsOk();
-            }
+            _inflater.Dispose();
         }
         finally
         {
-            _stream.Dispose();
             base.Dispose(disposing);
         }
     }
