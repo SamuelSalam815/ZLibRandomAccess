@@ -34,6 +34,26 @@ internal sealed unsafe class Inflater : IDisposable
 
     public int DeflateBlockBoundaryCount { get; private set; }
 
+    public long UncompressedBytesProduced { get; private set; }
+
+    /// <summary>
+    /// Includes the last byte when only some of its bits are used. See
+    /// <see cref="UnusedBitCount"/>.
+    /// </summary>
+    public long CompressedBytesConsumed { get; private set; }
+
+    /// <summary>
+    /// At a block boundary, the number of bits (0 to 7) in the last consumed byte
+    /// that belong to the next block.
+    /// </summary>
+    public int UnusedBitCount => _zlibState.Stream->_zDataType.GetUnusedBitCount();
+
+    /// <summary>
+    /// At a block boundary, true if there are no more blocks.
+    /// </summary>
+    public bool IsInFinalBlock =>
+        _zlibState.Stream->_zDataType.HasFlag(ZDataType.Z_IS_FINAL_BLOCK);
+
     public bool IsDisposed => _zlibState.IsClosed;
 
     /// <summary>
@@ -51,6 +71,8 @@ internal sealed unsafe class Inflater : IDisposable
         _inputBytesConsumed = 0;
         _inputBytesAvailable = 0;
         _isFinished = false;
+        UncompressedBytesProduced = point.OffsetInUncompressedStream;
+        CompressedBytesConsumed = point.OffsetInCompressedStream;
         _inputStream.Position = point.OffsetInCompressedStream;
     }
 
@@ -68,12 +90,53 @@ internal sealed unsafe class Inflater : IDisposable
         InflateResult result;
         do
         {
-            var input = GetUnconsumedInput();
-            result = InflateIntoOutputBuffer(input, buffer);
-            RecordProgress(result);
+            result = InflateNextInput(buffer);
         } while (result.BytesProduced == 0 && !_isFinished);
 
         return result.BytesProduced;
+    }
+
+    /// <summary>
+    /// Decompresses to the end of the header or of the next block, and discards
+    /// the output.
+    /// </summary>
+    /// <returns>
+    /// <see langword="false"/> if the compressed data ended first.
+    /// </returns>
+    public bool TryInflateToNextBlockBoundary()
+    {
+        Span<byte> discardedOutput = stackalloc byte[4096];
+        while (!_isFinished)
+        {
+            var result = InflateNextInput(discardedOutput);
+            if (result.IsAtBlockBoundary)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Copies the most recent output, at most 32 KB, that the next block can refer
+    /// to.
+    /// </summary>
+    public byte[] CopyWindow()
+    {
+        uint length;
+        ZLibLowLevelBindings
+            .inflateGetDictionary(_zlibState.Stream, null, &length)
+            .AssertIsOk();
+        var window = new byte[length];
+        fixed (byte* windowPtr = window)
+        {
+            ZLibLowLevelBindings
+                .inflateGetDictionary(_zlibState.Stream, windowPtr, &length)
+                .AssertIsOk();
+        }
+
+        return window;
     }
 
     public void Dispose()
@@ -91,6 +154,14 @@ internal sealed unsafe class Inflater : IDisposable
         {
             _zlibState.Dispose();
         }
+    }
+
+    private InflateResult InflateNextInput(Span<byte> outputBuffer)
+    {
+        var input = GetUnconsumedInput();
+        var result = InflateIntoOutputBuffer(input, outputBuffer);
+        RecordProgress(result);
+        return result;
     }
 
     /// <returns>
@@ -140,6 +211,8 @@ internal sealed unsafe class Inflater : IDisposable
     {
         _inputBytesConsumed += result.BytesConsumed;
         _inputBytesAvailable -= result.BytesConsumed;
+        CompressedBytesConsumed += result.BytesConsumed;
+        UncompressedBytesProduced += result.BytesProduced;
         _isFinished = result.ReturnCode is NonFatalReturnCode.Z_STREAM_END;
         if (result.IsAtBlockBoundary)
         {
