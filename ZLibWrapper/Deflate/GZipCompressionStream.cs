@@ -21,6 +21,11 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     /// </summary>
     public event EventHandler<AccessPointOffset>? AccessPointCreated;
 
+    /// <summary>
+    /// Uncompressed bytes written so far. It is the total length after dispose.
+    /// </summary>
+    public long UncompressedBytesWritten => _gzipDeflater.UncompressedBytesWritten;
+
     /// <param name="accessPointByteInterval">
     /// Uncompressed bytes between full flush access points, or
     /// <see langword="null"/> to never full flush.

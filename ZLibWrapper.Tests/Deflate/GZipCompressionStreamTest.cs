@@ -268,6 +268,17 @@ public class GZipCompressionStreamTest
     }
 
     [TestMethod]
+    public void UncompressedBytesWritten_IsTotalLength_AfterDispose()
+    {
+        var stream = new GZipCompressionStream(new MemoryStream(), false, 100);
+        stream.Write(RandomBytes(250), 0, 250);
+
+        stream.Dispose();
+
+        stream.UncompressedBytesWritten.ShouldBe(250);
+    }
+
+    [TestMethod]
     public void Write_ThrowsArgumentNull_WhenBufferIsNull()
     {
         using var stream = new GZipCompressionStream(new MemoryStream(), true);
