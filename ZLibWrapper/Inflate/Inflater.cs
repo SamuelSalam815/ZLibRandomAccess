@@ -1,5 +1,6 @@
 using ZLibBindings;
 using ZLibBindings.Constants;
+using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
 
 namespace ZLibWrapper.Inflate;
@@ -34,6 +35,24 @@ internal sealed unsafe class Inflater : IDisposable
     public int DeflateBlockBoundaryCount { get; private set; }
 
     public bool IsDisposed => _zlibState.IsClosed;
+
+    /// <summary>
+    /// Moves the input stream to <paramref name="point"/> and decompresses from
+    /// there as raw deflate.
+    /// </summary>
+    public void StartAt(AccessPointOffset point)
+    {
+        // The gzip header does not contain the window size. The largest window
+        // can decompress data that was made with any smaller one.
+        ZLibLowLevelBindings.inflateReset2(
+                _zlibState.Stream,
+                ZWindowBits.RawDeflateStreamWindowSize32Kb)
+            .AssertIsOk();
+        _inputBytesConsumed = 0;
+        _inputBytesAvailable = 0;
+        _isFinished = false;
+        _inputStream.Position = point.OffsetInCompressedStream;
+    }
 
     /// <returns>
     /// The number of bytes written to <paramref name="buffer"/>, or 0 at the end
