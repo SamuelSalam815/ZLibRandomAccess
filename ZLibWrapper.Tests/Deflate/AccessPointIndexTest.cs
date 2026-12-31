@@ -26,10 +26,7 @@ public class AccessPointIndexTest
         var index = CreateBuilder(AfterHeader, First, Second)
             .Build(uncompressedLength);
 
-        index.Count.ShouldBe(3);
-        index[0].ShouldBe(AfterHeader);
-        index[1].ShouldBe(First);
-        index[2].ShouldBe(Second);
+        index.ShouldBe([AfterHeader, First, Second]);
         index.UncompressedLength.ShouldBe(uncompressedLength);
     }
 
@@ -55,7 +52,7 @@ public class AccessPointIndexTest
 
         builder.Add(First);
 
-        index.Count.ShouldBe(1);
+        index.ShouldBe([AfterHeader]);
     }
 
     [TestMethod]

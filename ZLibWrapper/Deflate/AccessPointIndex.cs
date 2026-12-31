@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace ZLibWrapper.Deflate;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ZLibWrapper.Deflate;
 /// header, so a reader can decode from every point as raw deflate. Only
 /// <see cref="Builder"/> can create an index, so every index is valid.
 /// </summary>
-public sealed class AccessPointIndex
+public sealed class AccessPointIndex : IReadOnlyList<AccessPointOffset>
 {
     private static readonly Comparer<AccessPointOffset> ByUncompressedOffset =
         Comparer<AccessPointOffset>.Create(
@@ -23,6 +25,11 @@ public sealed class AccessPointIndex
     public int Count => _points.Length;
 
     public AccessPointOffset this[int index] => _points[index];
+
+    public IEnumerator<AccessPointOffset> GetEnumerator() =>
+        _points.AsEnumerable().GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     /// <summary>Length of all the uncompressed data.</summary>
     public long UncompressedLength { get; }
