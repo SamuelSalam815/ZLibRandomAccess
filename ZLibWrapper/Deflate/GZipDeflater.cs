@@ -47,6 +47,24 @@ internal sealed unsafe class GZipDeflater : IDisposable
 
     public bool IsDisposed => _zlibState.IsClosed;
 
+    /// <summary>
+    /// Writes the gzip header without compressing anything. Call it once, before
+    /// <see cref="Compress"/>.
+    /// </summary>
+    public void WriteHeader()
+    {
+        // The header length varies, so a full output buffer does not show if the
+        // header is complete. Only Z_BUF_ERROR shows that zlib has no more output.
+        var result = DeflateIntoOutputBuffer([], ZFlushValue.Z_NO_FLUSH);
+        while (result.ReturnCode is NonFatalReturnCode.Z_OK)
+        {
+            WriteOutputBufferToStream(result);
+            result = DeflateIntoOutputBuffer([], ZFlushValue.Z_NO_FLUSH);
+        }
+
+        result.ReturnCode.AssertIs(NonFatalReturnCode.Z_BUF_ERROR);
+    }
+
     public void Compress(ReadOnlySpan<byte> input, ZFlushValue flushValue)
     {
         DeflateResult result;
