@@ -32,7 +32,17 @@ standardizeCommand.SetAction(parseResult =>
         parseResult.GetValue(forceOption));
 });
 
-var rootCommand = new RootCommand("Prepares the benchmark datasets") { downloadCommand, standardizeCommand };
+var variantsCommand = new Command("variants", "Build the full flush and sliding window variants from the standardized file") { datasetArgument, forceOption };
+variantsCommand.SetAction(parseResult =>
+{
+    var dataset = Dataset.All.Single(d => d.Name == parseResult.GetRequiredValue(datasetArgument));
+    Variants.Build(
+        Path.Combine(dataDirectory, "standard", dataset.Name + ".gz"),
+        Path.Combine(dataDirectory, "variants", dataset.Name),
+        parseResult.GetValue(forceOption));
+});
+
+var rootCommand = new RootCommand("Prepares the benchmark datasets") { downloadCommand, standardizeCommand, variantsCommand };
 return await rootCommand.Parse(args).InvokeAsync();
 
 static string FindRepositoryRoot()
