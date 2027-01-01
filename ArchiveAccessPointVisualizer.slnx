@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="Benchmarking.DataPrep/Benchmarking.DataPrep.csproj" />
   <Project Path="Benchmarking.Manual/Benchmarking.Manual.csproj" />
+  <Project Path="Benchmarking.SizeReport/Benchmarking.SizeReport.csproj" />
   <Project Path="ZLibBindings.Tests/ZLibBindings.Tests.csproj" />
   <Project Path="ZLibBindings/ZLibBindings.csproj" />
   <Project Path="ZLibWrapper.CrashTests/ZLibWrapper.CrashTests.csproj" />
