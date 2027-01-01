@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.RandomAccess.FullFlush;
 using ZLibWrapper.Inflate;
 
 namespace ZLibWrapper.Tests.Inflate;

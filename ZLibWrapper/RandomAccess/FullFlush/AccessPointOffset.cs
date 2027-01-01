@@ -1,4 +1,4 @@
-namespace ZLibWrapper.Deflate;
+namespace ZLibWrapper.RandomAccess.FullFlush;
 
 /// <summary>
 /// Where to seek to start decompressing as raw deflate: after the gzip header or

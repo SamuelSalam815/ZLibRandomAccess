@@ -7,7 +7,9 @@ using Shouldly;
 using ZLibWrapper.Deflate;
 using ZLibWrapper.Inflate;
 
-namespace ZLibWrapper.Tests.Inflate;
+using ZLibWrapper.RandomAccess.FullFlush;
+
+namespace ZLibWrapper.Tests.RandomAccess.FullFlush;
 
 [TestClass]
 [TestSubject(typeof(GZipRandomAccessStream))]

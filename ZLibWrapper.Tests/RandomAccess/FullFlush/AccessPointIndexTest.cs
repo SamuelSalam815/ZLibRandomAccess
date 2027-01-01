@@ -4,7 +4,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
 
-namespace ZLibWrapper.Tests.Deflate;
+using ZLibWrapper.RandomAccess.FullFlush;
+
+namespace ZLibWrapper.Tests.RandomAccess.FullFlush;
 
 [TestClass]
 [TestSubject(typeof(AccessPointIndex))]

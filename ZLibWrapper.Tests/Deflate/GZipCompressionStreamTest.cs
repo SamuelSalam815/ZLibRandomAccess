@@ -9,6 +9,7 @@ using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
+using ZLibWrapper.RandomAccess.FullFlush;
 using ZLibWrapper.Inflate;
 
 namespace ZLibWrapper.Tests.Deflate;

@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace ZLibWrapper.Deflate;
+namespace ZLibWrapper.RandomAccess.FullFlush;
 
 /// <summary>
 /// Access points in increasing order. The first is immediately after the gzip

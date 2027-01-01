@@ -1,5 +1,7 @@
 ﻿using ZLibBindings.Constants;
 
+using ZLibWrapper.RandomAccess.FullFlush;
+
 namespace ZLibWrapper.Deflate;
 
 public class GZipCompressionStream : StreamWithLeaveOpenFlag

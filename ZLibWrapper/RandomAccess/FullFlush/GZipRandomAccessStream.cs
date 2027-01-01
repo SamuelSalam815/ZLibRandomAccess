@@ -1,7 +1,8 @@
 using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
 
-namespace ZLibWrapper.Inflate;
+using ZLibWrapper.Inflate;
+namespace ZLibWrapper.RandomAccess.FullFlush;
 
 /// <summary>
 /// Reads gzip data from any uncompressed offset. It starts at the closest earlier
