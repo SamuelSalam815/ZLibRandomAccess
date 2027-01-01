@@ -4,6 +4,7 @@ using ZLibWrapper.Deflate;
 using ZLibWrapper.Extensions;
 using ZLibWrapper.RandomAccess;
 using ZLibWrapper.RandomAccess.FullFlush;
+using ZLibWrapper.RandomAccess.SlidingWindow;
 
 namespace ZLibWrapper.Inflate;
 
@@ -64,6 +65,56 @@ internal sealed unsafe class Inflater : IDisposable
     /// </summary>
     public void StartAt(AccessPointOffset point)
     {
+        ResetAt(point.OffsetInUncompressedStream, point.OffsetInCompressedStream);
+    }
+
+    /// <summary>
+    /// Moves the input stream to <paramref name="point"/> and decompresses from
+    /// there as raw deflate. It first gives zlib the bits of the point's partial
+    /// byte, then the window that the next block can refer to.
+    /// </summary>
+    public void StartAt(AccessPointWithWindow point)
+    {
+        ResetAt(point.OffsetInUncompressedStream, point.OffsetInCompressedStream);
+        if (point.PreviousBlockBitsUsed > 0)
+        {
+            PrimeWithPartialByte(point);
+        }
+
+        if (point.Window.Length > 0)
+        {
+            fixed (byte* windowPtr = point.Window)
+            {
+                ZLibLowLevelBindings
+                    .inflateSetDictionary(
+                        _zlibState.Stream,
+                        windowPtr,
+                        (uint)point.Window.Length)
+                    .AssertIsOk();
+            }
+        }
+    }
+
+    // The point's compressed offset is after its partial byte. The high
+    // BitsUsed bits of that byte belong to the next block, so zlib gets them as
+    // its bit buffer, and the input resumes after the byte.
+    private void PrimeWithPartialByte(AccessPointWithWindow point)
+    {
+        _inputStream.Position = point.OffsetInCompressedStream - 1;
+        var partialByte = _inputStream.ReadByte();
+        if (partialByte < 0)
+        {
+            throw new InvalidDataException(
+                "The compressed data ends before an access point.");
+        }
+
+        ZLibLowLevelBindings
+            .inflatePrime(_zlibState.Stream, point.PreviousBlockBitsUsed, partialByte >> (8 - point.PreviousBlockBitsUsed))
+            .AssertIsOk();
+    }
+
+    private void ResetAt(long uncompressedOffset, long compressedOffset)
+    {
         // The gzip header does not contain the window size. The largest window
         // can decompress data that was made with any smaller one.
         ZLibLowLevelBindings.inflateReset2(
@@ -73,9 +124,9 @@ internal sealed unsafe class Inflater : IDisposable
         _inputBytesConsumed = 0;
         _inputBytesAvailable = 0;
         _isFinished = false;
-        UncompressedBytesProduced = point.OffsetInUncompressedStream;
-        CompressedBytesConsumed = point.OffsetInCompressedStream;
-        _inputStream.Position = point.OffsetInCompressedStream;
+        UncompressedBytesProduced = uncompressedOffset;
+        CompressedBytesConsumed = compressedOffset;
+        _inputStream.Position = compressedOffset;
     }
 
     /// <returns>

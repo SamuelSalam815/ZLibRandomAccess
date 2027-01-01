@@ -58,5 +58,13 @@ public static unsafe partial class ZLibLowLevelBindings
 
     [LibraryImport(ZlibFileName)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial ZReturnCode inflatePrime(z_streamp strm, int bits, int value);
+
+    [LibraryImport(ZlibFileName)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial ZReturnCode inflateSetDictionary(z_streamp strm, byte* dictionary, uint dictLength);
+
+    [LibraryImport(ZlibFileName)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial ZReturnCode inflateEnd(z_streamp strm);
 }

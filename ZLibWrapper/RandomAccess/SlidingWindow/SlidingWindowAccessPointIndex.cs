@@ -8,7 +8,7 @@ namespace ZLibWrapper.RandomAccess.SlidingWindow;
 /// reader can decode from any point as raw deflate after it loads that window.
 /// Only <see cref="Builder"/> can create an index, so every index is valid.
 /// </summary>
-public sealed class SlidingWindowAccessPointIndex : IReadOnlyList<AccessPointWithWindow>
+public sealed class SlidingWindowAccessPointIndex : IReadOnlyList<AccessPointWithWindow>, IAccessPointIndex
 {
     private static readonly Comparer<AccessPointWithWindow> ByUncompressedOffset =
         Comparer<AccessPointWithWindow>.Create(

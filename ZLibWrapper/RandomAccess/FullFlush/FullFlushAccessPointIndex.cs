@@ -7,7 +7,7 @@ namespace ZLibWrapper.RandomAccess.FullFlush;
 /// header, so a reader can decode from every point as raw deflate. Only
 /// <see cref="Builder"/> can create an index, so every index is valid.
 /// </summary>
-public sealed class FullFlushAccessPointIndex : IReadOnlyList<AccessPointOffset>
+public sealed class FullFlushAccessPointIndex : IReadOnlyList<AccessPointOffset>, IAccessPointIndex
 {
     private static readonly Comparer<AccessPointOffset> ByUncompressedOffset =
         Comparer<AccessPointOffset>.Create(
