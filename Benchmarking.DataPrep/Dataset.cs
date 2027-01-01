@@ -39,7 +39,16 @@ public record Dataset(string Name, VendorFile[] Files, Func<string, IEnumerable<
         [new VendorFile("https://mattmahoney.net/dc/enwik9.zip", "enwik9.zip", null)],
         downloadDirectory => ZipParts(Path.Combine(downloadDirectory, "enwik9.zip")));
 
-    public static readonly Dataset[] All = [Spark, GhArchive, Enwik9];
+    /// <summary>
+    /// Incompressible data from a fixed seed. Nothing to download, so
+    /// <c>standardize</c> generates it directly.
+    /// </summary>
+    public static readonly Dataset Random = new(
+        "random",
+        [],
+        _ => [new SeededRandomStream(seed: 20260101)]);
+
+    public static readonly Dataset[] All = [Spark, GhArchive, Enwik9, Random];
 
     private static IEnumerable<Stream> ZipParts(string path)
     {

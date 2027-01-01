@@ -50,6 +50,12 @@ static string FindRepositoryRoot()
 
 static async Task Download(Dataset dataset, string downloadDirectory, bool force)
 {
+    if (dataset.Files.Length == 0)
+    {
+        Console.WriteLine($"{dataset.Name} has nothing to download");
+        return;
+    }
+
     var recordPath = Path.Combine(downloadDirectory, "download.json");
     if (File.Exists(recordPath) && !force)
     {
