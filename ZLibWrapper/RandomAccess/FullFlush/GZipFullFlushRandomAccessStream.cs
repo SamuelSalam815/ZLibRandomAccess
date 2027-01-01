@@ -1,6 +1,4 @@
 using ZLibBindings.Constants;
-using ZLibWrapper.Deflate;
-
 using ZLibWrapper.Inflate;
 namespace ZLibWrapper.RandomAccess.FullFlush;
 
@@ -8,11 +6,11 @@ namespace ZLibWrapper.RandomAccess.FullFlush;
 /// Reads gzip data from any uncompressed offset. It starts at the closest earlier
 /// access point, not at the start of the file. It does not check the gzip CRC.
 /// </summary>
-public class GZipRandomAccessStream : StreamWithLeaveOpenFlag
+public class GZipFullFlushRandomAccessStream : StreamWithLeaveOpenFlag
 {
     private readonly Stream _compressedStream;
 
-    private readonly AccessPointIndex _accessPoints;
+    private readonly FullFlushAccessPointIndex _fullFlushAccessPoints;
 
     private readonly Inflater _inflater;
 
@@ -28,17 +26,17 @@ public class GZipRandomAccessStream : StreamWithLeaveOpenFlag
     /// A seekable stream with the gzip data at position 0. Do not move it while
     /// this stream is in use.
     /// </param>
-    /// <param name="accessPoints">
+    /// <param name="fullFlushAccessPoints">
     /// The index of <paramref name="compressedStream"/>.
     /// </param>
-    public GZipRandomAccessStream(
+    public GZipFullFlushRandomAccessStream(
         Stream compressedStream,
-        AccessPointIndex accessPoints,
+        FullFlushAccessPointIndex fullFlushAccessPoints,
         bool leaveOpen = false) :
         base(leaveOpen)
     {
         ArgumentNullException.ThrowIfNull(compressedStream);
-        ArgumentNullException.ThrowIfNull(accessPoints);
+        ArgumentNullException.ThrowIfNull(fullFlushAccessPoints);
         if (!compressedStream.CanRead || !compressedStream.CanSeek)
         {
             throw new ArgumentException(
@@ -47,7 +45,7 @@ public class GZipRandomAccessStream : StreamWithLeaveOpenFlag
         }
 
         _compressedStream = compressedStream;
-        _accessPoints = accessPoints;
+        _fullFlushAccessPoints = fullFlushAccessPoints;
         _inflater = new Inflater(
             compressedStream,
             ZWindowBits.RawDeflateStreamWindowSize32Kb);
@@ -83,7 +81,7 @@ public class GZipRandomAccessStream : StreamWithLeaveOpenFlag
 
     private void RestartInflaterAt(long target)
     {
-        var accessPoint = _accessPoints.FindAtOrBefore(target);
+        var accessPoint = _fullFlushAccessPoints.FindAtOrBefore(target);
         _inflater.StartAt(accessPoint);
 
         var bytesToDiscard = target - accessPoint.OffsetInUncompressedStream;
@@ -111,7 +109,7 @@ public class GZipRandomAccessStream : StreamWithLeaveOpenFlag
         get
         {
             ObjectDisposedException.ThrowIf(_inflater.IsDisposed, this);
-            return _accessPoints.UncompressedLength;
+            return _fullFlushAccessPoints.UncompressedLength;
         }
     }
 

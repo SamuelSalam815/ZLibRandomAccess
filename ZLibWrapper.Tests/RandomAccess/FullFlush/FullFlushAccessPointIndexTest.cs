@@ -3,14 +3,14 @@ using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
 using ZLibWrapper.Deflate;
-
+using ZLibWrapper.RandomAccess;
 using ZLibWrapper.RandomAccess.FullFlush;
 
 namespace ZLibWrapper.Tests.RandomAccess.FullFlush;
 
 [TestClass]
-[TestSubject(typeof(AccessPointIndex))]
-public class AccessPointIndexTest
+[TestSubject(typeof(FullFlushAccessPointIndex))]
+public class FullFlushAccessPointIndexTest
 {
     private static readonly AccessPointOffset AfterHeader = new(0, 10);
 
@@ -116,10 +116,10 @@ public class AccessPointIndexTest
         Should.Throw<ArgumentOutOfRangeException>(() => index.FindAtOrBefore(-1));
     }
 
-    private static AccessPointIndex.Builder CreateBuilder(
+    private static FullFlushAccessPointIndex.Builder CreateBuilder(
         params AccessPointOffset[] points)
     {
-        var builder = new AccessPointIndex.Builder();
+        var builder = new FullFlushAccessPointIndex.Builder();
         foreach (var point in points)
         {
             builder.Add(point);

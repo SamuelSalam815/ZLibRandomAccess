@@ -1,8 +1,9 @@
 using ZLibBindings;
 using ZLibBindings.Constants;
 using ZLibWrapper.Deflate;
-using ZLibWrapper.RandomAccess.FullFlush;
 using ZLibWrapper.Extensions;
+using ZLibWrapper.RandomAccess;
+using ZLibWrapper.RandomAccess.FullFlush;
 
 namespace ZLibWrapper.Inflate;
 

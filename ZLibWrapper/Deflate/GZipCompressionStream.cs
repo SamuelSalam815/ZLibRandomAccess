@@ -1,5 +1,5 @@
 ﻿using ZLibBindings.Constants;
-
+using ZLibWrapper.RandomAccess;
 using ZLibWrapper.RandomAccess.FullFlush;
 
 namespace ZLibWrapper.Deflate;

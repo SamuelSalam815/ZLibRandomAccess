@@ -7,7 +7,7 @@ namespace ZLibWrapper.RandomAccess.FullFlush;
 /// header, so a reader can decode from every point as raw deflate. Only
 /// <see cref="Builder"/> can create an index, so every index is valid.
 /// </summary>
-public sealed class AccessPointIndex : IReadOnlyList<AccessPointOffset>
+public sealed class FullFlushAccessPointIndex : IReadOnlyList<AccessPointOffset>
 {
     private static readonly Comparer<AccessPointOffset> ByUncompressedOffset =
         Comparer<AccessPointOffset>.Create(
@@ -16,7 +16,7 @@ public sealed class AccessPointIndex : IReadOnlyList<AccessPointOffset>
 
     private readonly AccessPointOffset[] _points;
 
-    private AccessPointIndex(AccessPointOffset[] points, long uncompressedLength)
+    private FullFlushAccessPointIndex(AccessPointOffset[] points, long uncompressedLength)
     {
         _points = points;
         UncompressedLength = uncompressedLength;
@@ -89,7 +89,7 @@ public sealed class AccessPointIndex : IReadOnlyList<AccessPointOffset>
         /// <param name="uncompressedLength">
         /// Length of all the uncompressed data. It cannot be before the last point.
         /// </param>
-        public AccessPointIndex Build(long uncompressedLength)
+        public FullFlushAccessPointIndex Build(long uncompressedLength)
         {
             if (_points.Count == 0)
             {
@@ -100,7 +100,7 @@ public sealed class AccessPointIndex : IReadOnlyList<AccessPointOffset>
             ArgumentOutOfRangeException.ThrowIfLessThan(
                 uncompressedLength,
                 _points[^1].OffsetInUncompressedStream);
-            return new AccessPointIndex(_points.ToArray(), uncompressedLength);
+            return new FullFlushAccessPointIndex(_points.ToArray(), uncompressedLength);
         }
     }
 }

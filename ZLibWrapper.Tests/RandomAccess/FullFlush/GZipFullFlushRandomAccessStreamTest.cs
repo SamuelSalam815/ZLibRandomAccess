@@ -12,8 +12,8 @@ using ZLibWrapper.RandomAccess.FullFlush;
 namespace ZLibWrapper.Tests.RandomAccess.FullFlush;
 
 [TestClass]
-[TestSubject(typeof(GZipRandomAccessStream))]
-public class GZipRandomAccessStreamTest
+[TestSubject(typeof(GZipFullFlushRandomAccessStream))]
+public class GZipFullFlushRandomAccessStreamTest
 {
     private const int Interval = 10_000;
 
@@ -28,9 +28,9 @@ public class GZipRandomAccessStreamTest
 
     private static readonly byte[] CompressedPayload;
 
-    private static readonly AccessPointIndex PayloadIndex;
+    private static readonly FullFlushAccessPointIndex PayloadIndex;
 
-    static GZipRandomAccessStreamTest()
+    static GZipFullFlushRandomAccessStreamTest()
     {
         (CompressedPayload, PayloadIndex) = Compress(Payload);
     }
@@ -49,7 +49,7 @@ public class GZipRandomAccessStreamTest
     {
         var payload = Payload[..payloadLength];
         var (compressed, index) = Compress(payload);
-        using var reader = new GZipRandomAccessStream(new MemoryStream(compressed), index);
+        using var reader = new GZipFullFlushRandomAccessStream(new MemoryStream(compressed), index);
 
         reader.Position = target;
 
@@ -159,7 +159,7 @@ public class GZipRandomAccessStreamTest
         const int indexedLength = ShorterPayloadLength + HalfInterval - 1;
         var (compressed, _) = Compress(Payload[..ShorterPayloadLength]);
         var (_, longerIndex) = Compress(Payload[..indexedLength]);
-        using var reader = new GZipRandomAccessStream(new MemoryStream(compressed), longerIndex);
+        using var reader = new GZipFullFlushRandomAccessStream(new MemoryStream(compressed), longerIndex);
 
         reader.Position = target;
 
@@ -212,7 +212,7 @@ public class GZipRandomAccessStreamTest
     public void Dispose_ClosesInput_UnlessLeaveOpenIsTrue(bool leaveOpen)
     {
         var input = new MemoryStream(CompressedPayload);
-        var reader = new GZipRandomAccessStream(input, PayloadIndex, leaveOpen);
+        var reader = new GZipFullFlushRandomAccessStream(input, PayloadIndex, leaveOpen);
 
         reader.Dispose();
 
@@ -237,7 +237,7 @@ public class GZipRandomAccessStreamTest
         Should.NotThrow(() => reader.Dispose());
     }
 
-    private static GZipRandomAccessStream CreateReader(Stream compressed) =>
+    private static GZipFullFlushRandomAccessStream CreateReader(Stream compressed) =>
         new(compressed, PayloadIndex);
 
     // Few different byte values make data that deflate compresses with matches,
@@ -252,9 +252,9 @@ public class GZipRandomAccessStreamTest
             .ToArray();
     }
 
-    private static (byte[] Compressed, AccessPointIndex Index) Compress(byte[] payload)
+    private static (byte[] Compressed, FullFlushAccessPointIndex Index) Compress(byte[] payload)
     {
-        var builder = new AccessPointIndex.Builder();
+        var builder = new FullFlushAccessPointIndex.Builder();
         var output = new MemoryStream();
         var stream = new GZipCompressionStream(output, true, Interval);
         stream.AccessPointCreated += (_, point) => builder.Add(point);
