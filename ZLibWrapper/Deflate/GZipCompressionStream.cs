@@ -60,7 +60,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         ObjectDisposedException.ThrowIf(_gzipDeflater.IsDisposed, this);
         _gzipDeflater.ThrowIfOutputFailed();
         var remaining = buffer.AsSpan(offset, count);
-        WriteHeaderOnce();
+        WriteHeaderIfNotWritten();
         while (!remaining.IsEmpty)
         {
             var (bytesToWrite, doesSegmentEndAtAccessPoint) = GetNextSegment(
@@ -105,7 +105,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
         }
     }
 
-    private void WriteHeaderOnce()
+    private void WriteHeaderIfNotWritten()
     {
         if (_hasStartedHeader)
         {
@@ -137,7 +137,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     {
         try
         {
-            WriteHeaderOnce();
+            WriteHeaderIfNotWritten();
         }
         finally
         {
