@@ -99,3 +99,6 @@ zlib-1.3.2/**/*.dll
 zlib-1.3.2/build/
 
 *.DotSettings.user
+
+# Benchmark data (downloaded/generated)
+BenchmarkData/
