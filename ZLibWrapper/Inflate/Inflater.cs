@@ -103,7 +103,9 @@ internal sealed unsafe class Inflater : IDisposable
     /// the output.
     /// </summary>
     /// <returns>
-    /// <see langword="false"/> if the compressed data ended first.
+    /// <see langword="false"/> if the stream ended, which is after the call that
+    /// follows the final block boundary and consumes the gzip trailer. Input that
+    /// ends early throws <see cref="InvalidDataException"/> instead.
     /// </returns>
     public bool TryInflateToNextBlockBoundary()
     {
