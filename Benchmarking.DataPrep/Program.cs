@@ -4,7 +4,8 @@ using Benchmarking.DataPrep;
 using System.CommandLine;
 using ZLibWrapper.Deflate;
 
-const long StandardSizeBytes = 1L << 30;
+// 10^9 rather than 2^30 because enwik9 has exactly 10^9 bytes.
+const long StandardSizeBytes = 1_000_000_000;
 
 // Data goes to <repo root>/BenchmarkData: downloads/<dataset>/ and standard/<dataset>.gz.
 var dataDirectory = Path.Combine(FindRepositoryRoot(), "BenchmarkData");
@@ -20,7 +21,7 @@ downloadCommand.SetAction((parseResult, cancellationToken) =>
     return Download(dataset, Path.Combine(dataDirectory, "downloads", dataset.Name), parseResult.GetValue(forceOption));
 });
 
-var standardizeCommand = new Command("standardize", "Write the first 1 GiB of uncompressed data to a new gz file") { datasetArgument, forceOption };
+var standardizeCommand = new Command("standardize", "Write the first 10^9 bytes of uncompressed data to a new gz file") { datasetArgument, forceOption };
 standardizeCommand.SetAction(parseResult =>
 {
     var dataset = Dataset.All.Single(d => d.Name == parseResult.GetRequiredValue(datasetArgument));

@@ -29,7 +29,27 @@ public record Dataset(string Name, VendorFile[] Files, Func<string, IEnumerable<
     /// </summary>
     public static readonly Dataset GhArchive = CreateGhArchive();
 
-    public static readonly Dataset[] All = [Spark, GhArchive];
+    /// <summary>
+    /// Wikipedia text, the first 10^9 bytes of an English Wikipedia dump
+    /// (Matt Mahoney's enwik9). The vendor publishes no checksum of the zip,
+    /// only of the uncompressed file: MD5 e206c3450ac99950df65bf70ef61a12d.
+    /// </summary>
+    public static readonly Dataset Enwik9 = new(
+        "enwik9",
+        [new VendorFile("https://mattmahoney.net/dc/enwik9.zip", "enwik9.zip", null)],
+        downloadDirectory => ZipParts(Path.Combine(downloadDirectory, "enwik9.zip")));
+
+    public static readonly Dataset[] All = [Spark, GhArchive, Enwik9];
+
+    private static IEnumerable<Stream> ZipParts(string path)
+    {
+        using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+        foreach (var entry in zip.Entries.Where(e => e.Length > 0))
+        {
+            using var data = entry.Open();
+            yield return data;
+        }
+    }
 
     private static Dataset CreateGhArchive()
     {
