@@ -4,9 +4,6 @@ using Benchmarking.DataPrep;
 using System.CommandLine;
 using ZLibWrapper.Deflate;
 
-// 10^9 rather than 2^30 because enwik9 has exactly 10^9 bytes.
-const long StandardSizeBytes = 1_000_000_000;
-
 // Data goes to <repo root>/BenchmarkData: downloads/<dataset>/ and standard/<dataset>.gz.
 var dataDirectory = Path.Combine(FindRepositoryRoot(), "BenchmarkData");
 
@@ -25,7 +22,7 @@ var standardizeCommand = new Command("standardize", "Write the first 10^9 bytes 
 standardizeCommand.SetAction(parseResult =>
 {
     var dataset = Dataset.All.Single(d => d.Name == parseResult.GetRequiredValue(datasetArgument));
-    Standardize(
+    Standardization.Standardize(
         dataset,
         Path.Combine(dataDirectory, "downloads", dataset.Name),
         Path.Combine(dataDirectory, "standard", dataset.Name + ".gz"),
@@ -112,45 +109,4 @@ static async Task Download(Dataset dataset, string downloadDirectory, bool force
 
     File.WriteAllText(recordPath, JsonSerializer.Serialize(new { dataset.Name, Files = records }, new JsonSerializerOptions { WriteIndented = true }));
     Console.WriteLine($"Wrote {recordPath}");
-}
-
-static void Standardize(Dataset dataset, string downloadDirectory, string outputPath, bool force)
-{
-    if (File.Exists(outputPath) && !force)
-    {
-        Console.WriteLine($"{outputPath} exists, skipping (--force to overwrite)");
-        return;
-    }
-
-    Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-    var partialPath = outputPath + ".partial";
-    var remaining = StandardSizeBytes;
-    using (var output = File.Create(partialPath))
-    using (var gzip = new GZipCompressionStream(output, outputBufferSize: 1 << 16))
-    {
-        var buffer = new byte[1 << 16];
-        foreach (var part in dataset.OpenUncompressedParts(downloadDirectory))
-        {
-            int read;
-            while (remaining > 0 && (read = part.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining))) > 0)
-            {
-                gzip.Write(buffer, 0, read);
-                remaining -= read;
-            }
-
-            if (remaining == 0)
-            {
-                break;
-            }
-        }
-    }
-
-    if (remaining > 0)
-    {
-        File.Delete(partialPath);
-        throw new InvalidDataException($"{dataset.Name} has only {StandardSizeBytes - remaining:N0} uncompressed bytes, need {StandardSizeBytes:N0}");
-    }
-
-    File.Move(partialPath, outputPath, overwrite: true);
-    Console.WriteLine($"Wrote {outputPath} ({new FileInfo(outputPath).Length:N0} bytes)");
 }

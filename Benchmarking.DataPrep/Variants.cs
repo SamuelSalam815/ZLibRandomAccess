@@ -21,9 +21,7 @@ public static class Variants
     public static readonly (string Label, int Bytes)[] Spacings =
     [
         ("512k", 512 * 1024),
-        ("1m", 1024 * 1024),
         ("2m", 2 * 1024 * 1024),
-        ("4m", 4 * 1024 * 1024),
         ("8m", 8 * 1024 * 1024),
     ];
 
