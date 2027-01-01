@@ -1,12 +1,10 @@
 ﻿using ZLibBindings.Constants;
-using ZLibWrapper.RandomAccess;
-using ZLibWrapper.RandomAccess.FullFlush;
 
 namespace ZLibWrapper.Deflate;
 
 public class GZipCompressionStream : StreamWithLeaveOpenFlag
 {
-    private const int DefaultOutputBufferSize = 1024;
+    protected const int DefaultOutputBufferSize = 1024;
 
     private readonly GZipDeflater _gzipDeflater;
 
@@ -17,31 +15,40 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
     private bool _hasStartedHeader;
 
     /// <summary>
-    /// Raised after the gzip header and after each full flush, once the compressed
-    /// bytes up to the access point have been written to the output stream. The
-    /// header is written by the first write, or by dispose if there was no write.
-    /// </summary>
-    public event EventHandler<AccessPointOffset>? AccessPointCreated;
-
-    /// <summary>
     /// Uncompressed bytes written so far. It is the total length after dispose.
     /// </summary>
     public long UncompressedBytesWritten => _gzipDeflater.UncompressedBytesWritten;
 
+    /// <summary>
+    /// Compresses without access points.
+    /// </summary>
+    /// <param name="outputBufferSize">
+    /// Size in bytes of the buffer for compressed data, at least 7.
+    /// </param>
+    public GZipCompressionStream(
+        Stream outputStream,
+        bool leaveOpen = false,
+        int outputBufferSize = DefaultOutputBufferSize) :
+        this(outputStream, leaveOpen, null, outputBufferSize)
+    {
+    }
+
     /// <param name="accessPointByteInterval">
     /// Uncompressed bytes between full flush access points, or
-    /// <see langword="null"/> to never full flush.
+    /// <see langword="null"/> to never full flush. Only a derived class can set
+    /// it, because the points are only useful if the derived class handles
+    /// <see cref="OnAccessPointCreated"/>.
     /// </param>
     /// <param name="outputBufferSize">
     /// Size in bytes of the buffer for compressed data, at least 7. An access
     /// point can have a repeated flush marker, which wastes a few bytes, if the
     /// compressed data between access points does not fit in the buffer.
     /// </param>
-    public GZipCompressionStream(
+    protected GZipCompressionStream(
         Stream outputStream,
-        bool leaveOpen = false,
-        int? accessPointByteInterval = null,
-        int outputBufferSize = DefaultOutputBufferSize) :
+        bool leaveOpen,
+        int? accessPointByteInterval,
+        int outputBufferSize) :
         base(leaveOpen)
     {
         if (accessPointByteInterval is { } interval)
@@ -73,7 +80,7 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
             if (doesSegmentEndAtAccessPoint)
             {
                 _gzipDeflater.Compress(segment, ZFlushValue.Z_FULL_FLUSH);
-                OnAccessPointCreated();
+                OnAccessPointCreated(_gzipDeflater);
             }
             else
             {
@@ -114,16 +121,21 @@ public class GZipCompressionStream : StreamWithLeaveOpenFlag
 
         _hasStartedHeader = true;
         _gzipDeflater.WriteHeader();
-        OnAccessPointCreated();
+        OnAccessPointCreated(_gzipDeflater);
     }
 
-    private void OnAccessPointCreated()
+    /// <summary>
+    /// Called after the gzip header and after each full flush, once the compressed
+    /// bytes up to the access point have been written to the output stream. The
+    /// header is written by the first write, or by dispose if there was no write.
+    /// The base implementation does nothing.
+    /// </summary>
+    /// <param name="deflater">
+    /// The deflater, for the derived class to read what it needs. It is
+    /// <see langword="private protected"/> because the deflater is internal.
+    /// </param>
+    private protected virtual void OnAccessPointCreated(GZipDeflater deflater)
     {
-        AccessPointCreated?.Invoke(
-            this,
-            new AccessPointOffset(
-                _gzipDeflater.UncompressedBytesWritten,
-                _gzipDeflater.CompressedBytesWritten));
     }
 
     public override void Flush()

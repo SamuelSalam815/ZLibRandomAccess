@@ -4,9 +4,6 @@ using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shouldly;
-using ZLibWrapper.Deflate;
-using ZLibWrapper.Inflate;
-
 using ZLibWrapper.RandomAccess.FullFlush;
 
 namespace ZLibWrapper.Tests.RandomAccess.FullFlush;
@@ -256,7 +253,7 @@ public class GZipFullFlushRandomAccessStreamTest
     {
         var builder = new FullFlushAccessPointIndex.Builder();
         var output = new MemoryStream();
-        var stream = new GZipCompressionStream(output, true, Interval);
+        var stream = new GZipFullFlushAccessPointWritingStream(output, true, Interval);
         stream.AccessPointCreated += (_, point) => builder.Add(point);
         stream.Write(payload, 0, payload.Length);
         stream.Dispose();

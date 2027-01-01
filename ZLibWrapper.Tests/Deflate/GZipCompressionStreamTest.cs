@@ -130,7 +130,7 @@ public class GZipCompressionStreamTest
         int interval)
     {
         Should.Throw<ArgumentOutOfRangeException>(
-            () => new GZipCompressionStream(new MemoryStream(), true, interval));
+            () => new GZipFullFlushAccessPointWritingStream(new MemoryStream(), true, interval));
     }
 
     [TestMethod]
@@ -154,7 +154,7 @@ public class GZipCompressionStreamTest
         var payload = RandomBytes(2 * interval + 5);
         var compressed = new MemoryStream();
 
-        using var stream = new GZipCompressionStream(compressed, true, interval);
+        using var stream = new GZipFullFlushAccessPointWritingStream(compressed, true, interval);
         stream.Write(payload, 0, payload.Length);
 
         CountFullFlushMarkers(compressed.ToArray()).ShouldBe(2);
@@ -167,7 +167,7 @@ public class GZipCompressionStreamTest
         var payload = RandomBytes(interval);
         var compressed = new MemoryStream();
 
-        using var stream = new GZipCompressionStream(compressed, true, interval);
+        using var stream = new GZipFullFlushAccessPointWritingStream(compressed, true, interval);
         stream.Write(payload, 0, 70);
         CountFullFlushMarkers(compressed.ToArray()).ShouldBe(0);
 
@@ -200,7 +200,7 @@ public class GZipCompressionStreamTest
         var outputUpToEachAccessPoint = new List<byte[]>();
 
         using var stream =
-            new GZipCompressionStream(compressed, true, interval);
+            new GZipFullFlushAccessPointWritingStream(compressed, true, interval);
         stream.AccessPointCreated += (_, offset) =>
         {
             offsets.Add(offset);
@@ -238,7 +238,7 @@ public class GZipCompressionStreamTest
         var compressed = new MemoryStream();
         var offsets = new List<AccessPointOffset>();
 
-        using (var stream = new GZipCompressionStream(compressed, true))
+        using (var stream = new GZipFullFlushAccessPointWritingStream(compressed, true))
         {
             stream.AccessPointCreated += (_, offset) => offsets.Add(offset);
             if (payloadLength > 0)
@@ -272,7 +272,7 @@ public class GZipCompressionStreamTest
     [TestMethod]
     public void UncompressedBytesWritten_IsTotalLength_AfterDispose()
     {
-        var stream = new GZipCompressionStream(new MemoryStream(), false, 100);
+        var stream = new GZipFullFlushAccessPointWritingStream(new MemoryStream(), false, 100);
         stream.Write(RandomBytes(250), 0, 250);
 
         stream.Dispose();
@@ -336,7 +336,7 @@ public class GZipCompressionStreamTest
     {
         const int interval = 10;
         var payload = RandomBytes(2 * interval);
-        var stream = new GZipCompressionStream(new MemoryStream(), true, interval);
+        var stream = new GZipFullFlushAccessPointWritingStream(new MemoryStream(), true, interval);
         stream.AccessPointCreated += (_, _) => stream.Dispose();
 
         Should.Throw<ObjectDisposedException>(
@@ -376,7 +376,7 @@ public class GZipCompressionStreamTest
         const int interval = 100;
         var payload = RandomBytes(interval);
         var output = new FailingStream();
-        var stream = new GZipCompressionStream(output, true, interval);
+        var stream = new GZipFullFlushAccessPointWritingStream(output, true, interval);
         stream.Write(payload, 0, payload.Length);
         var lengthBeforeFailure = output.Length;
 
@@ -403,7 +403,7 @@ public class GZipCompressionStreamTest
         {
             const int firstWriteLength = 2050;
             var compressed = new MemoryStream();
-            using (var stream = new GZipCompressionStream(compressed, true, interval))
+            using (var stream = new GZipFullFlushAccessPointWritingStream(compressed, true, interval))
             {
                 stream.Write(payload, 0, firstWriteLength);
                 if (flushBetweenWrites)
@@ -465,7 +465,7 @@ public class GZipCompressionStreamTest
         var compressed = new MemoryStream();
         var offsets = new List<AccessPointOffset>();
 
-        using (var stream = new GZipCompressionStream(
+        using (var stream = new GZipFullFlushAccessPointWritingStream(
                    compressed,
                    true,
                    interval,
@@ -495,7 +495,7 @@ public class GZipCompressionStreamTest
     {
         const int chunkSize = 17;
         var compressed = new MemoryStream();
-        using (var stream = new GZipCompressionStream(
+        using (var stream = new GZipFullFlushAccessPointWritingStream(
                    compressed,
                    true,
                    accessPointByteInterval))
