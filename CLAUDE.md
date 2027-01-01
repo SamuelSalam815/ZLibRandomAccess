@@ -4,9 +4,16 @@ Guidance for Claude Code working in this repository.
 
 ## Current state
 
-This is a Windows-only .NET 11 rewrite focused on low-level zlib bindings and a managed gzip compression stream. The active solution, `ArchiveAccessPointVisualizer.slnx`, currently contains `ZLibBindings`, `ZLibWrapper`, `ZLibBindings.Tests`, `ZLibWrapper.Tests`, and `ZLibWrapper.CrashTests`.
+This is a Windows-only .NET 11 rewrite of gzip random access on top of zlib. The active solution, `ArchiveAccessPointVisualizer.slnx`, contains `ZLibBindings`, `ZLibWrapper`, `ZLibBindings.Tests`, `ZLibWrapper.Tests`, `ZLibWrapper.CrashTests`, and `Benchmarking.Manual`.
 
-The rewrite is incomplete: `GZipCompressionStream` can write gzip data through zlib, but `GZipDecompressionStream` is still a stub. `InflateLogic` exists, but it is not connected to a working decompression stream. `RecoveryPointOffset` is currently only a data record; recovery-point compression, seeking, archive browsing/search, simulators, and benchmark projects are not implemented in the active solution. Treat the source and solution as authoritative; the README still describes the former design.
+`ZLibWrapper` has a gzip compression stream, a gzip decompression stream, and two random access approaches under `RandomAccess/`:
+
+- **Full flush** (`RandomAccess/FullFlush`): a writing stream inserts `Z_FULL_FLUSH` points while compressing, and `FullFlushAccessPointIndex` records only offset pairs. It needs a file written by this library.
+- **Sliding window** (`RandomAccess/SlidingWindow`): `GZipSlidingWindowAccessPointBuilder` decompresses an existing gzip file once and records a point with a 32 KB window at block boundaries in `SlidingWindowAccessPointIndex`.
+
+Both approaches derive from `GZipRandomAccessStream<TIndex>`. Archive browsing/search and simulators are not implemented. The README still describes the former design, and `images/` holds graphs from it. Treat the source and solution as authoritative.
+
+Benchmark work is planned in `Benchmarking.Manual/BENCHMARK-PLAN.md`: first a size comparison of full flush against sliding window (raw and compressed index), then latency.
 
 ## Build and test
 
@@ -27,6 +34,7 @@ Tests use MSTest and Shouldly. `ZLibWrapper.CrashTests` is a small executable us
 ## Project layout
 
 - **`ZLibBindings`**: low-level `LibraryImport` declarations for `z.dll` using the C calling convention, plus zlib constants and native structs such as `z_stream_s` and `gz_header_s`. Keep native signatures and struct layouts consistent with the bundled zlib ABI; changes here can cause native memory corruption.
-- **`ZLibWrapper`**: managed stream/lifetime helpers and zlib pump logic. `DeflateLogic` selects `Z_NO_FLUSH` for writes and `Z_FINISH` on close. `GZipCompressionStream` currently provides gzip output; decompression and recovery-point behavior remain unfinished.
+- **`ZLibWrapper`**: managed stream/lifetime helpers and zlib pump logic. `Deflate/` and `Inflate/` hold the gzip compression and decompression streams, and `RandomAccess/` holds the access point indexes, builders, and random access streams.
 - **`ZLibBindings.Tests`** and **`ZLibWrapper.Tests`**: binding and wrapper unit tests; both are included in the solution test command above.
 - **`ZLibWrapper.CrashTests`**: executable test helper referenced by `ZLibWrapper.Tests`.
+- **`Benchmarking.Manual`**: console app for manual benchmark experiments; `Resources/` holds `enwik9` data. See `BENCHMARK-PLAN.md`.
