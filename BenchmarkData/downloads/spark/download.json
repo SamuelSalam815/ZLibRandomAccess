@@ -1,0 +1,13 @@
+{
+  "Name": "spark",
+  "Files": [
+    {
+      "Uri": "https://zenodo.org/api/records/8196385/files/Spark.tar.gz/content",
+      "FileName": "Spark.tar.gz",
+      "Bytes": 183474743,
+      "Md5": "31ddaff179f6c1ae5203770138156b17",
+      "DownloadStartedUtc": "2027-01-01T15:06:40.5302284+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:07:47.2794445+00:00"
+    }
+  ]
+}

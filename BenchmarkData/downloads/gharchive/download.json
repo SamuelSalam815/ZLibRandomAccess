@@ -1,0 +1,69 @@
+{
+  "Name": "gharchive",
+  "Files": [
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-0.json.gz",
+      "FileName": "2026-01-01-0.json.gz",
+      "Bytes": 36145737,
+      "Md5": "68a11ac49d31009924d950c9f8d59546",
+      "DownloadStartedUtc": "2027-01-01T15:17:01.2007515+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:01.934527+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-1.json.gz",
+      "FileName": "2026-01-01-1.json.gz",
+      "Bytes": 32792435,
+      "Md5": "0df2174f479db80ab25a89bb2050e639",
+      "DownloadStartedUtc": "2027-01-01T15:17:01.9347005+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:02.6196765+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-2.json.gz",
+      "FileName": "2026-01-01-2.json.gz",
+      "Bytes": 34618688,
+      "Md5": "6b6565d0d92da956a36053ec4decc4ad",
+      "DownloadStartedUtc": "2027-01-01T15:17:02.6197251+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:04.593452+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-3.json.gz",
+      "FileName": "2026-01-01-3.json.gz",
+      "Bytes": 34134214,
+      "Md5": "e973b08d13ffd83e04538cb97f90a88e",
+      "DownloadStartedUtc": "2027-01-01T15:17:04.5935068+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:05.3151745+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-4.json.gz",
+      "FileName": "2026-01-01-4.json.gz",
+      "Bytes": 33168149,
+      "Md5": "dee6c59a5b56d6882478843faf101709",
+      "DownloadStartedUtc": "2027-01-01T15:17:05.3152161+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:05.9863203+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-5.json.gz",
+      "FileName": "2026-01-01-5.json.gz",
+      "Bytes": 34770458,
+      "Md5": "c4411b09ddd4611b3a08d969861c057b",
+      "DownloadStartedUtc": "2027-01-01T15:17:05.9863608+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:06.7039603+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-6.json.gz",
+      "FileName": "2026-01-01-6.json.gz",
+      "Bytes": 34565001,
+      "Md5": "48af31e8495b24f43c705e65accd045f",
+      "DownloadStartedUtc": "2027-01-01T15:17:06.7040024+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:07.5131051+00:00"
+    },
+    {
+      "Uri": "https://data.gharchive.org/2026-01-01-7.json.gz",
+      "FileName": "2026-01-01-7.json.gz",
+      "Bytes": 33729560,
+      "Md5": "0e57187386b75994a60b59db053de803",
+      "DownloadStartedUtc": "2027-01-01T15:17:07.5131449+00:00",
+      "DownloadFinishedUtc": "2027-01-01T15:17:08.2406201+00:00"
+    }
+  ]
+}
