@@ -59,7 +59,7 @@ TBD:
 - Compression level (candidate: default level 6, maybe 1 and 9).
 - Serialized index format for A and C. Size in memory and serialized size may differ.
 - How D compresses the index: each window deflated separately, or the whole serialized index as one stream.
-- Where the harness lives: a new project or `Benchmarking.Manual`, and how `benchmarks.ps1` runs it.
+- Where the harness lives (a new project or `Benchmarking.Manual`) and how to run it.
 
 ## Phase 2: random-read latency
 

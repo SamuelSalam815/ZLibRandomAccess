@@ -11,7 +11,7 @@ This is a Windows-only .NET 11 rewrite of gzip random access on top of zlib. The
 - **Full flush** (`RandomAccess/FullFlush`): a writing stream inserts `Z_FULL_FLUSH` points while compressing, and `FullFlushAccessPointIndex` records only offset pairs. It needs a file written by this library.
 - **Sliding window** (`RandomAccess/SlidingWindow`): `GZipSlidingWindowAccessPointBuilder` decompresses an existing gzip file once and records a point with a 32 KB window at block boundaries in `SlidingWindowAccessPointIndex`.
 
-Both approaches derive from `GZipRandomAccessStream<TIndex>`. Archive browsing/search and simulators are not implemented. The README still describes the former design, and `images/` holds graphs from it. Treat the source and solution as authoritative.
+Both approaches derive from `GZipRandomAccessStream<TIndex>`. Archive browsing/search and simulators are not implemented. Treat the source and solution as authoritative.
 
 Benchmark work is planned in `Benchmarking.Manual/BENCHMARK-PLAN.md`: first a size comparison of full flush against sliding window (raw and compressed index), then latency.
 
