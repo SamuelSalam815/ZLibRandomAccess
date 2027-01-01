@@ -65,8 +65,8 @@ static async Task Download(Dataset dataset, string downloadDirectory, bool force
 
     Directory.CreateDirectory(downloadDirectory);
     using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-    // Zenodo answers 403 to requests without a User-Agent.
-    http.DefaultRequestHeaders.UserAgent.ParseAdd("benchmark-data-prep");
+    // Zenodo answers 403 to requests without a User-Agent, and asks clients to say who they are.
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("benchmark-data-prep (+https://github.com/SamuelSalam815/ZLibRandomAccess)");
     var records = new List<object>();
     foreach (var vendorFile in dataset.Files)
     {
